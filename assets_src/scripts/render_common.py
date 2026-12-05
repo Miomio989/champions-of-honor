@@ -73,7 +73,7 @@ def setup_uniform_lighting(scene):
     sun_obj = bpy.data.objects.new("Sun_Key", sun_data)
     scene.collection.objects.link(sun_obj)
     # Point sun from NW-West down-right toward SE
-    sun_obj.rotation_euler = Euler((math.radians(46), math.radians(18), math.radians(-118)), 'XYZ')
+    sun_obj.rotation_euler = Euler((math.radians(32), math.radians(14), math.radians(-122)), 'XYZ')
 
     # Gentle Fill Sun (from East/SE to lift dark shadow faces slightly)
     fill_data = bpy.data.lights.new("Sun_Fill", type='SUN')

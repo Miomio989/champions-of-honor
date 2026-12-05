@@ -1,0 +1,77 @@
+{
+  "treasure_chest": {
+    "file": "treasure_chest.png",
+    "w": 96,
+    "h": 96,
+    "frames": 1,
+    "anchor_x": 48,
+    "anchor_y": 62
+  },
+  "golden_armor": {
+    "file": "golden_armor_sheet.png",
+    "w": 96,
+    "h": 112,
+    "frames": 4,
+    "fps": 5.0,
+    "anchor_x": 48,
+    "anchor_y": 76
+  },
+  "campfire": {
+    "file": "campfire_sheet.png",
+    "w": 96,
+    "h": 96,
+    "frames": 4,
+    "fps": 8.0,
+    "anchor_x": 48,
+    "anchor_y": 62
+  },
+  "cauldron": {
+    "file": "cauldron_sheet.png",
+    "w": 96,
+    "h": 104,
+    "frames": 4,
+    "fps": 7.0,
+    "anchor_x": 48,
+    "anchor_y": 68
+  },
+  "wood_pile": {
+    "file": "wood_pile.png",
+    "w": 96,
+    "h": 96,
+    "frames": 1,
+    "anchor_x": 48,
+    "anchor_y": 60
+  },
+  "gold_pile": {
+    "file": "gold_pile.png",
+    "w": 96,
+    "h": 96,
+    "frames": 1,
+    "anchor_x": 48,
+    "anchor_y": 59
+  },
+  "sulfur_pile": {
+    "file": "sulfur_pile.png",
+    "w": 96,
+    "h": 96,
+    "frames": 1,
+    "anchor_x": 48,
+    "anchor_y": 60
+  },
+  "gems_pile": {
+    "file": "gems_pile.png",
+    "w": 96,
+    "h": 88,
+    "frames": 1,
+    "anchor_x": 48,
+    "anchor_y": 54
+  },
+  "crystal_cluster": {
+    "file": "crystal_cluster.png",
+    "w": 104,
+    "h": 104,
+    "frames": 1,
+    "anchor_x": 52,
+    "anchor_y": 68
+  }
+}
