@@ -22,7 +22,6 @@ OST: harmonious and pleasant, chilling, rhythmical tunes of folk genre, with hea
 
 The constraints: 
 - Keep the game being launchable by coh.py (by double click in any Windows 10 where Python is installed), after the repository's zip were downloaded and unpacked into a folder anywhere on the PC. The game is portable, any data can only be stored in its folder's subfolders and nowhere else on the hard drive nor the system.
-- The game's graphics are designed speciically to be visible properly even if it's run in 480p resolution, as in PS2-era (though it is currently running in 720p)
 - Up to 60 megabytes in maximum size
 - Up to 900k lines of code
 - You can write in this repository, and can delete obsolete resources if there any
