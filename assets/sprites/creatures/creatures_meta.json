@@ -1,0 +1,74 @@
+{
+  "dune_brute": {
+    "file": "dune_brute_sheet.png",
+    "w": 130,
+    "h": 150,
+    "frames": 12,
+    "anchor_x": 65,
+    "anchor_y": 104,
+    "fps": 8.0
+  },
+  "sand_squid": {
+    "file": "sand_squid_sheet.png",
+    "w": 110,
+    "h": 110,
+    "frames": 12,
+    "anchor_x": 55,
+    "anchor_y": 75,
+    "fps": 8.0
+  },
+  "dune_jackal": {
+    "file": "dune_jackal_sheet.png",
+    "w": 120,
+    "h": 104,
+    "frames": 12,
+    "anchor_x": 60,
+    "anchor_y": 72,
+    "fps": 8.0
+  },
+  "carrion_vulture": {
+    "file": "carrion_vulture_sheet.png",
+    "w": 130,
+    "h": 120,
+    "frames": 12,
+    "anchor_x": 65,
+    "anchor_y": 84,
+    "fps": 8.0
+  },
+  "prism_unicorn": {
+    "file": "prism_unicorn_sheet.png",
+    "w": 170,
+    "h": 150,
+    "frames": 12,
+    "anchor_x": 85,
+    "anchor_y": 106,
+    "fps": 8.0
+  },
+  "emerald_basilisk": {
+    "file": "emerald_basilisk_sheet.png",
+    "w": 140,
+    "h": 120,
+    "frames": 12,
+    "anchor_x": 70,
+    "anchor_y": 80,
+    "fps": 8.0
+  },
+  "nomad_spearman": {
+    "file": "nomad_spearman_sheet.png",
+    "w": 110,
+    "h": 140,
+    "frames": 12,
+    "anchor_x": 55,
+    "anchor_y": 95,
+    "fps": 8.0
+  },
+  "sand_imp": {
+    "file": "sand_imp_sheet.png",
+    "w": 100,
+    "h": 116,
+    "frames": 12,
+    "anchor_x": 50,
+    "anchor_y": 81,
+    "fps": 8.0
+  }
+}

@@ -219,6 +219,31 @@ def make_pickup_mats():
         "P_CrystalViolet", None, tint=(0.48, 0.28, 0.96, 1.0), roughness=0.10, metallic=0.10, specular=0.96,
         emission_color=(0.42, 0.26, 0.95), emission_strength=0.22, ao_strength=0.18
     )
+    m["log_end"] = make_textured_mat(
+        "P_LogEndGrain", "log_end.png",
+        tint=(1.0, 0.92, 0.80, 1.0), roughness=0.80, use_uv=True, bump_strength=0.10, ao_strength=0.25
+    )
+    m["rope"] = make_textured_mat(
+        "P_Rope", "thatch_roof.png",
+        tint=(0.84, 0.70, 0.46, 1.0), roughness=0.95, scale=(3.0, 3.0, 3.0), bump_strength=0.30, ao_strength=0.3
+    )
+    m["coin_rim"] = make_textured_mat(
+        "P_CoinRim", "gold_metal.png",
+        tint=(1.0, 0.74, 0.28, 1.0), roughness=0.38, metallic=0.55, specular=0.5,
+        scale=(2.2, 2.2, 2.2), bump_strength=0.10, ao_strength=0.22,
+        emission_color=(1.0, 0.55, 0.12), emission_strength=0.07
+    )
+    m["coin_face"] = make_textured_mat(
+        "P_CoinFace", "gold_metal.png",
+        tint=(1.0, 0.80, 0.34, 1.0), roughness=0.40, metallic=0.55, specular=0.5,
+        scale=(5.0, 5.0, 5.0), bump_strength=0.55, ao_strength=0.25,
+        emission_color=(1.0, 0.58, 0.14), emission_strength=0.06
+    )
+    m["gold_bar"] = make_textured_mat(
+        "P_GoldBar", "gold_metal.png",
+        tint=(1.0, 0.70, 0.24, 1.0), roughness=0.26, metallic=1.0, specular=0.6,
+        scale=(1.6, 1.6, 1.6), bump_strength=0.12, ao_strength=0.4
+    )
     m["sparkle"] = make_textured_mat(
         "P_Sparkle", None, tint=(1.0, 0.94, 0.56, 1.0), roughness=0.1,
         emission_color=(1.0, 0.88, 0.38), emission_strength=5.0, ao_strength=0.0
@@ -449,48 +474,157 @@ def animate_cauldron(rig, phase):
 # ---------------------------------------------------------------------------
 # 5. FIVE ICONIC RESOURCE PILES (Wood+Axe, Gold, Sulfur, Gems, Crystal Spires)
 # ---------------------------------------------------------------------------
+def _assign_cap_materials(obj, side_idx=0, cap_idx=1, thresh=0.85):
+    """Material slot per polygon: end-cap faces (normal along local Z) get the end-grain slot."""
+    for poly in obj.data.polygons:
+        poly.material_index = cap_idx if abs(poly.normal.z) > thresh else side_idx
+
+
+def _make_log(name, loc, length, radius, rot, col, m, parent, seed):
+    """One watertight log: a single mesh with bark sides + UV end-grain caps (no overlapping
+    cap discs => no z-fighting / glitched yellow rings), slightly irregular and chamfered."""
+    rng = random.Random(seed)
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    obj = bpy.data.objects.new(name, mesh)
+    link_to(obj, col, parent)
+    bm = bmesh.new()
+    sides, segs = 16, 5
+    uv = bm.loops.layers.uv.new("UVMap")
+    wob = [rng.uniform(-0.05, 0.05) for _ in range(segs + 1)]
+    rings = []
+    for s in range(segs + 1):
+        t = s / segs
+        z = (t - 0.5) * length
+        # chamfered ends keep silhouettes crisp
+        k = 0.90 if s in (0, segs) else 1.0
+        row = []
+        for i in range(sides):
+            a = i / sides * math.tau
+            r = radius * k * (1.0 + wob[s] + 0.03 * math.sin(a * 3 + seed))
+            row.append(bm.verts.new((math.cos(a) * r, math.sin(a) * r, z)))
+        rings.append(row)
+    for s in range(segs):
+        for i in range(sides):
+            ni = (i + 1) % sides
+            bm.faces.new((rings[s][i], rings[s][ni], rings[s + 1][ni], rings[s + 1][i]))
+    for ring, flip in ((rings[0], True), (rings[-1], False)):
+        cz = ring[0].co.z
+        c = bm.verts.new((0, 0, cz))
+        for i in range(sides):
+            ni = (i + 1) % sides
+            f = bm.faces.new((ring[ni], ring[i], c) if flip else (ring[i], ring[ni], c))
+            for lp in f.loops:
+                p = lp.vert.co
+                lp[uv].uv = (0.5 + p.x / (radius * 2.1), 0.5 + p.y / (radius * 2.1))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj.data.materials.append(m["bark"])
+    obj.data.materials.append(m["log_end"])
+    _assign_cap_materials(obj)
+    set_smooth(obj, True)
+    # keep cap faces flat-shaded so end grain stays crisp
+    for poly in obj.data.polygons:
+        if poly.material_index == 1:
+            poly.use_smooth = False
+    obj.location = loc
+    obj.rotation_euler = rot
+    return obj
+
+
 def build_wood_pile(col, m):
+    """Neatly stacked felled lumber: 3-2-1 pyramid of barked logs with real end-grain rings,
+    two rope lashings and a few snapped branch stubs. (Axe + detached cap discs removed.)"""
     root = bpy.data.objects.new("Wood_Root", None)
     root.rotation_euler = Euler((0, 0, math.radians(-35.0)))
     link_to(root, col)
-    # 3-tier triangular stack of rough-barked lumber logs with pale cut heartwood ends!
+    rng = random.Random(77)
     rows = [
-        (0.11, [-0.30, -0.10, 0.10, 0.30]),
-        (0.28, [-0.20,  0.00, 0.20]),
-        (0.44, [-0.10,  0.10]),
+        (0.115, [-0.27, 0.0, 0.27]),
+        (0.335, [-0.135, 0.135]),
+        (0.52, [0.0]),
     ]
     idx = 0
     for lz, ys in rows:
         for ly in ys:
-            add_prim('cyl', f"Log_{idx}", (0, ly, lz), (0.098, 0.098, 0.52), col, m["bark"], root,
-                     rot=(0, math.pi * 0.5, 0), verts=14)
-            # Pale cut end-grain caps on both ends
-            for ex in (-0.525, 0.525):
-                add_prim('cyl', f"LogEnd_{idx}_{ex}", (ex, ly, lz), (0.086, 0.086, 0.01), col, m["cut_wood"], root,
-                         rot=(0, math.pi * 0.5, 0), verts=14)
+            ln = rng.uniform(0.98, 1.10)
+            _make_log(f"Log_{idx}", (rng.uniform(-0.03, 0.03), ly, lz), ln, 0.125,
+                      (0, math.pi * 0.5, rng.uniform(-0.04, 0.04)), col, m, root, 500 + idx)
             idx += 1
-    # Woodsman's steel axe wedged into top log!
-    add_prim('cyl', "Wood_AxeHandle", (0.14, -0.14, 0.64), (0.025, 0.025, 0.28), col, m["oak_chest"], root,
-             rot=(math.radians(32), math.radians(-18), 0))
-    add_prim('cube', "Wood_AxeHead", (0.08, -0.04, 0.56), (0.025, 0.10, 0.09), col, m["steel"], root,
-             rot=(math.radians(12), 0, math.radians(-10)), smooth=False)
+    # Rope lashings around the stack (flattened torus rings)
+    for rx in (-0.30, 0.30):
+        add_prim('torus', f"Wood_Rope_{rx}", (rx, 0.0, 0.325), (0.78, 1.0, 1.0), col, m["rope"], root,
+                 rot=(0, math.pi * 0.5, 0), maj=0.375, min=0.024, mseg=36, nseg=8)
+    # Snapped branch stubs on the front tier
+    for bi, (bx, by, bz) in enumerate([(-0.18, -0.40, 0.14), (0.22, 0.12, 0.64)]):
+        add_prim('cyl', f"Wood_Stub_{bi}", (bx, by, bz), (0.028, 0.028, 0.06), col, m["bark"], root,
+                 rot=(math.radians(70), 0, 0.3 * bi), verts=8)
+
+
+def _coin_mesh(name, coins, col, m, parent=None):
+    """Build many coins as ONE mesh. coins = [(center Vector, normal Vector, radius, thickness)].
+    Rim/side faces use polished gold, flat faces use the embossed coin-face material."""
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    obj = bpy.data.objects.new(name, mesh)
+    link_to(obj, col, parent)
+    bm = bmesh.new()
+    for centre, normal, rad, th in coins:
+        res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=14,
+                                    radius1=rad, radius2=rad, depth=th)
+        q = Vector((0, 0, 1)).rotation_difference(normal)
+        mat = Matrix.Translation(centre) @ q.to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=mat, verts=res["verts"])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj.data.materials.append(m["coin_rim"])
+    obj.data.materials.append(m["coin_face"])
+    for poly in obj.data.polygons:
+        poly.material_index = 1 if len(poly.vertices) > 4 else 0
+        poly.use_smooth = False
+    return obj
 
 
 def build_gold_pile(col, m):
-    rng = random.Random(301)
-    # Rich glittering mound of sculpted gold coins, bullion bars & golden goblet!
-    add_prim('sphere', "Gold_MoundCore", (0, 0, 0.14), (0.58, 0.50, 0.26), col, m["gold"])
-    for i in range(36):
-        ang = rng.uniform(0, math.tau)
-        rad = rng.uniform(0.0, 0.54)
-        z = 0.06 + max(0.0, 0.26 - rad * 0.42) + rng.uniform(0, 0.06)
-        sc = rng.uniform(0.07, 0.13)
-        add_prim('ico', f"Gold_Nugget_{i}", (math.cos(ang) * rad, math.sin(ang) * rad * 0.88, z),
-                 (sc * 1.1, sc, sc * 0.72), col, m["gold"], smooth=False, sub=1)
-    # Stacked gold ingots + jeweled chalice perched on top!
-    add_prim('cube', "Gold_Bar1", (-0.12, -0.18, 0.34), (0.14, 0.07, 0.05), col, m["gold"], rot=(0.2, 0.1, 0.4), smooth=False, bevel=0.01)
-    add_prim('cyl', "Gold_GobletBase", (0.14, 0.10, 0.42), (0.08, 0.08, 0.12), col, m["gold"], rot=(0.2, -0.3, 0))
-    add_prim('sphere', "Gold_Ruby", (0.0, -0.26, 0.30), (0.06, 0.06, 0.05), col, m["gem_ruby"])
+    """Heaped treasure hoard: ~260 individually modelled embossed coins tumbled into a mound,
+    three neat coin stacks, stacked bullion bars and a few cut rubies. Warm, readable gold
+    (no blown-out yellow blob)."""
+    rng = random.Random(311)
+    coins = []
+    def height_at(x, y):
+        r2 = (x * x / 0.50 + y * y / 0.42)
+        return 0.46 * max(0.0, 1.0 - r2) ** 0.75
+    for i in range(330):
+        a = rng.uniform(0, math.tau)
+        r = (rng.random() ** 0.70) * 0.54
+        x, y = math.cos(a) * r, math.sin(a) * r * 0.86
+        z = height_at(x, y) + 0.02 + rng.uniform(0, 0.05)
+        # coins lean outward along the slope, with random tumble
+        n = Vector((x * 0.9 + rng.uniform(-0.55, 0.55), y * 0.9 + rng.uniform(-0.55, 0.55), 0.8 + rng.uniform(0, 0.5)))
+        n.normalize()
+        coins.append((Vector((x, y, z)), n, rng.uniform(0.060, 0.082), 0.014))
+    # three tidy coin stacks (front-right)
+    for (sx, sy, cnt) in [(0.30, -0.30, 9), (0.42, -0.18, 6), (0.20, -0.42, 5)]:
+        for k in range(cnt):
+            coins.append((Vector((sx + rng.uniform(-0.006, 0.006), sy + rng.uniform(-0.006, 0.006), 0.03 + k * 0.0165)),
+                          Vector((0, 0, 1)), 0.074, 0.015))
+    # a spill of coins on the ground in front
+    for i in range(14):
+        a = rng.uniform(-1.4, 0.2)
+        r = rng.uniform(0.50, 0.72)
+        coins.append((Vector((math.cos(a) * r, math.sin(a) * r, 0.010 + 0.001 * i)),
+                      Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 1)).normalized(), 0.07, 0.014))
+    _coin_mesh("Gold_Coins", coins, col, m)
+    # ground disc shadow-seat so the mound is not floating
+    add_prim('cyl', "Gold_Seat", (0, 0, 0.012), (0.62, 0.52, 0.012), col, m["coin_rim"], verts=24)
+    # bullion bars stacked at the back-left (trapezoid ingots)
+    for bi, (bx, by, bz, rz) in enumerate([(-0.30, 0.18, 0.06, 0.55), (-0.18, 0.30, 0.06, 0.62), (-0.26, 0.24, 0.135, 0.58)]):
+        add_prim('cube', f"Gold_Bar_{bi}", (bx, by, bz), (0.17, 0.075, 0.05), col, m["gold_bar"],
+                 rot=(0, 0, rz), smooth=False, bevel=0.012)
+    # cut rubies glinting in the pile
+    for gi, (gx, gy, gz) in enumerate([(0.02, -0.12, 0.44), (-0.10, 0.02, 0.45), (0.14, 0.12, 0.38)]):
+        add_prim('ico', f"Gold_Ruby_{gi}", (gx, gy, gz), (0.05, 0.05, 0.06), col, m["gem_ruby"],
+                 rot=(0.4 * gi, 0.7, 0.2), smooth=False, sub=1)
 
 
 def build_sulfur_pile(col, m):
@@ -543,7 +677,16 @@ def build_crystal_cluster(col, m):
 # ---------------------------------------------------------------------------
 # RENDERING PIPELINE
 # ---------------------------------------------------------------------------
+ONLY = set(filter(None, os.environ.get("COH_ONLY", "").split(",")))
+
+
+def _skip(out_name):
+    return bool(ONLY) and os.path.splitext(out_name)[0] not in ONLY
+
+
 def render_static(scene, col, out_name, res_x, res_y, target_z):
+    if _skip(out_name):
+        return None
     col.hide_render = False
     setup_iso_camera(scene, res_x, res_y, target=(0, 0, target_z), tile_px_w=64)
     path = os.path.join(PICK_DIR, out_name)
@@ -557,6 +700,8 @@ def render_static(scene, col, out_name, res_x, res_y, target_z):
 
 
 def render_animated(scene, col, out_name, res_x, res_y, target_z, nframes, fps, anim_fn):
+    if _skip(out_name):
+        return None
     col.hide_render = False
     setup_iso_camera(scene, res_x, res_y, target=(0, 0, target_z), tile_px_w=64)
     sheet = Image.new("RGBA", (res_x * nframes, res_y), (0, 0, 0, 0))
@@ -605,7 +750,15 @@ def main():
     for c in cols.values():
         c.hide_render = True
 
-    meta = {}
+    class _Meta(dict):
+        def __setitem__(self, k, v):
+            if v is not None:
+                super().__setitem__(k, v)
+    meta = _Meta()
+    meta_path = os.path.join(PICK_DIR, "pickups_meta.json")
+    if ONLY and os.path.exists(meta_path):
+        with open(meta_path) as fp:
+            meta.update(json.load(fp))
     meta["treasure_chest"] = render_static(scene, cols["TreasureChest"], "treasure_chest.png", 100, 100, 0.32)
     meta["golden_armor"] = render_animated(scene, cols["GoldenArmor"], "golden_armor_sheet.png", 100, 116, 0.56, 16, 12.0, lambda p: animate_golden_armor(arm_rig, p))
     meta["campfire"] = render_animated(scene, cols["Campfire"], "campfire_sheet.png", 100, 100, 0.34, 12, 14.0, lambda p: animate_campfire(fire_rig, p))

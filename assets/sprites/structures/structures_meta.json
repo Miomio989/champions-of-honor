@@ -58,5 +58,39 @@
     "fps": 14.0,
     "anchor_x": 68,
     "anchor_y": 113
+  },
+  "ziggurat": {
+    "file": "ziggurat.png",
+    "w": 330,
+    "h": 250,
+    "frames": 1,
+    "anchor_x": 165,
+    "anchor_y": 176
+  },
+  "crystal_tower": {
+    "file": "crystal_tower_sheet.png",
+    "w": 130,
+    "h": 270,
+    "frames": 12,
+    "anchor_x": 65,
+    "anchor_y": 217,
+    "fps": 9.0
+  },
+  "nomad_manor": {
+    "file": "nomad_manor.png",
+    "w": 230,
+    "h": 210,
+    "frames": 1,
+    "anchor_x": 115,
+    "anchor_y": 144
+  },
+  "sun_temple": {
+    "file": "sun_temple_sheet.png",
+    "w": 350,
+    "h": 240,
+    "frames": 12,
+    "anchor_x": 175,
+    "anchor_y": 151,
+    "fps": 10.0
   }
 }

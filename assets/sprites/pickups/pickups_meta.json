@@ -73,5 +73,41 @@
     "frames": 1,
     "anchor_x": 52,
     "anchor_y": 69
+  },
+  "plate_cuirass": {
+    "file": "plate_cuirass_sheet.png",
+    "w": 100,
+    "h": 110,
+    "frames": 12,
+    "anchor_x": 50,
+    "anchor_y": 75,
+    "fps": 10.0
+  },
+  "archmage_robe": {
+    "file": "archmage_robe_sheet.png",
+    "w": 110,
+    "h": 116,
+    "frames": 12,
+    "anchor_x": 55,
+    "anchor_y": 78,
+    "fps": 10.0
+  },
+  "clover_of_fortune": {
+    "file": "clover_of_fortune_sheet.png",
+    "w": 96,
+    "h": 104,
+    "frames": 12,
+    "anchor_x": 48,
+    "anchor_y": 76,
+    "fps": 10.0
+  },
+  "lion_shield": {
+    "file": "lion_shield_sheet.png",
+    "w": 96,
+    "h": 112,
+    "frames": 12,
+    "anchor_x": 48,
+    "anchor_y": 76,
+    "fps": 10.0
   }
 }

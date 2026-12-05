@@ -78,5 +78,101 @@
     "frames": 1,
     "anchor_x": 40,
     "anchor_y": 42
+  },
+  "red_mountain_1": {
+    "file": "red_mountain_1.png",
+    "w": 200,
+    "h": 176,
+    "frames": 1,
+    "anchor_x": 100,
+    "anchor_y": 117
+  },
+  "dune_1": {
+    "file": "dune_1.png",
+    "w": 150,
+    "h": 80,
+    "frames": 1,
+    "anchor_x": 75,
+    "anchor_y": 46
+  },
+  "red_mountain_2": {
+    "file": "red_mountain_2.png",
+    "w": 216,
+    "h": 190,
+    "frames": 1,
+    "anchor_x": 108,
+    "anchor_y": 126
+  },
+  "dune_2": {
+    "file": "dune_2.png",
+    "w": 150,
+    "h": 80,
+    "frames": 1,
+    "anchor_x": 75,
+    "anchor_y": 46
+  },
+  "red_mountain_3": {
+    "file": "red_mountain_3.png",
+    "w": 170,
+    "h": 150,
+    "frames": 1,
+    "anchor_x": 85,
+    "anchor_y": 99
+  },
+  "dune_3": {
+    "file": "dune_3.png",
+    "w": 150,
+    "h": 80,
+    "frames": 1,
+    "anchor_x": 75,
+    "anchor_y": 46
+  },
+  "palm_1": {
+    "file": "palm_1.png",
+    "w": 150,
+    "h": 230,
+    "frames": 1,
+    "anchor_x": 75,
+    "anchor_y": 174
+  },
+  "palm_2": {
+    "file": "palm_2.png",
+    "w": 190,
+    "h": 220,
+    "frames": 1,
+    "anchor_x": 95,
+    "anchor_y": 165
+  },
+  "palm_3": {
+    "file": "palm_3.png",
+    "w": 150,
+    "h": 170,
+    "frames": 1,
+    "anchor_x": 75,
+    "anchor_y": 124
+  },
+  "sandrock_1": {
+    "file": "sandrock_1.png",
+    "w": 96,
+    "h": 72,
+    "frames": 1,
+    "anchor_x": 48,
+    "anchor_y": 44
+  },
+  "sandrock_2": {
+    "file": "sandrock_2.png",
+    "w": 96,
+    "h": 72,
+    "frames": 1,
+    "anchor_x": 48,
+    "anchor_y": 44
+  },
+  "oasis": {
+    "file": "oasis.png",
+    "w": 230,
+    "h": 200,
+    "frames": 1,
+    "anchor_x": 115,
+    "anchor_y": 127
   }
 }
