@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*.blend1
+*.blend2
+saves/*.json
+.DS_Store
+Thumbs.db
