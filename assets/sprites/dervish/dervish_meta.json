@@ -1,0 +1,28 @@
+{
+  "frame_w": 128,
+  "frame_h": 128,
+  "anchor_x": 64,
+  "anchor_y": 102,
+  "directions": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ],
+  "animations": {
+    "idle": {
+      "frames": 12,
+      "fps": 10.0,
+      "sheet": "dervish_idle_sheet.png"
+    },
+    "move": {
+      "frames": 12,
+      "fps": 16.0,
+      "sheet": "dervish_move_sheet.png"
+    }
+  }
+}
