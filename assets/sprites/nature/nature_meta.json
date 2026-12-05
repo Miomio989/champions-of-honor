@@ -1,67 +1,67 @@
 {
   "mountain_1": {
     "file": "mountain_1.png",
-    "w": 208,
-    "h": 184,
-    "frames": 1,
-    "anchor_x": 104,
-    "anchor_y": 124
-  },
-  "mountain_2": {
-    "file": "mountain_2.png",
     "w": 216,
     "h": 192,
     "frames": 1,
     "anchor_x": 108,
-    "anchor_y": 131
+    "anchor_y": 129
+  },
+  "mountain_2": {
+    "file": "mountain_2.png",
+    "w": 224,
+    "h": 200,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136
   },
   "mountain_3": {
     "file": "mountain_3.png",
-    "w": 144,
-    "h": 144,
+    "w": 152,
+    "h": 152,
     "frames": 1,
-    "anchor_x": 72,
-    "anchor_y": 97
+    "anchor_x": 76,
+    "anchor_y": 102
   },
   "pine_1": {
     "file": "pine_1.png",
+    "w": 160,
+    "h": 192,
+    "frames": 1,
+    "anchor_x": 80,
+    "anchor_y": 137
+  },
+  "pine_2": {
+    "file": "pine_2.png",
     "w": 152,
     "h": 176,
     "frames": 1,
     "anchor_x": 76,
     "anchor_y": 125
   },
-  "pine_2": {
-    "file": "pine_2.png",
-    "w": 144,
-    "h": 160,
-    "frames": 1,
-    "anchor_x": 72,
-    "anchor_y": 113
-  },
   "pine_3": {
     "file": "pine_3.png",
-    "w": 104,
-    "h": 136,
+    "w": 120,
+    "h": 148,
     "frames": 1,
-    "anchor_x": 52,
-    "anchor_y": 96
+    "anchor_x": 60,
+    "anchor_y": 105
   },
   "oak_1": {
     "file": "oak_1.png",
-    "w": 176,
-    "h": 160,
+    "w": 192,
+    "h": 184,
     "frames": 1,
-    "anchor_x": 88,
-    "anchor_y": 111
+    "anchor_x": 96,
+    "anchor_y": 128
   },
   "oak_2": {
     "file": "oak_2.png",
-    "w": 176,
-    "h": 160,
+    "w": 192,
+    "h": 184,
     "frames": 1,
-    "anchor_x": 88,
-    "anchor_y": 111
+    "anchor_x": 96,
+    "anchor_y": 128
   },
   "rock_1": {
     "file": "rock_1.png",

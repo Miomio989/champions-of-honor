@@ -1,10 +1,14 @@
-#!/usr/bin/env python3
 """
-Builds all 3D Nature obstacles (Craggy Moss-Capped Mountains, Evergreen Pines,
-Gnarled Oaks, Mossy Boulders) in Blender, saves assets_src/models/nature.blend,
-renders uniform-lit isometric sprites into assets/sprites/nature/,
-and generates seamless 64x32 isometric terrain tiles (grass, animated water,
-feathered cobblestone roads, and shoreline transitions) into assets/sprites/terrain/.
+Nature 3D-to-2D Isometric Asset Builder for Champions of Honor (v0.02):
+- Gnarled Ancient Oaks (oak_1, oak_2) built with twisted wooden branches &
+  TRUE 2D sprite-based alpha-cutout leaf cluster cards (ZERO blobby spheres!)
+- Tall Feathery Pines (pine_1, pine_2, pine_3) built with tapered bark trunks &
+  layered drooping 2D sprite-based pine-bough needle cards (ZERO traffic cones!)
+- Dramatic Craggy Alpine Mountains (mountain_1..3) with fractured cliff ridges &
+  slope-blended velvety emerald moss drapes (matching champions.jpg / Frazetta!)
+- Faceted Mossy Granite Boulders (rock_1, rock_2) with grass tufts.
+
+Archives source models to assets_src/models/nature.blend.
 """
 import os
 import sys
@@ -13,344 +17,608 @@ import json
 import random
 import bpy
 import bmesh
-import numpy as np
-from mathutils import Vector, Euler
-from PIL import Image, ImageFilter
+from mathutils import Vector, Euler, Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_common import (
     clear_scene, setup_uniform_lighting, create_shadow_catcher,
-    setup_iso_camera, make_textured_mat, set_smooth, save_blend,
-    SPRITES_DIR, TEX_DIR
+    setup_iso_camera, make_textured_mat, make_leaf_card_mat, load_image_cached,
+    set_smooth, add_subsurf, save_blend, postprocess_sprite,
+    SPRITES_DIR
 )
 
 NATURE_DIR = os.path.join(SPRITES_DIR, "nature")
-TERRAIN_DIR = os.path.join(SPRITES_DIR, "terrain")
 os.makedirs(NATURE_DIR, exist_ok=True)
-os.makedirs(TERRAIN_DIR, exist_ok=True)
 
 
-def link_to_col(obj, col):
+def link_to(obj, col):
     for c in list(obj.users_collection):
         c.objects.unlink(obj)
     col.objects.link(obj)
+    return obj
 
 
-def make_mats():
+# ---------------------------------------------------------------------------
+# MATERIALS (2D LEAF SPRITE CARDS + SLOPE-BLENDED ALPINE ROCK/MOSS)
+# ---------------------------------------------------------------------------
+def make_nature_mats():
     m = {}
-    m["rock"] = make_textured_mat("Nat_Rock", "mountain_rock.png", (0.76, 0.80, 0.84, 1.0), roughness=0.86, scale=(1.0, 1.0, 1.0), bump_strength=0.35)
-    m["rock_dark"] = make_textured_mat("Nat_RockDark", "mountain_rock.png", (0.50, 0.54, 0.58, 1.0), roughness=0.90, scale=(1.2, 1.2, 1.2), bump_strength=0.38)
-    m["moss"] = make_textured_mat("Nat_Moss", "grass_meadow.png", (0.90, 1.06, 0.78, 1.0), roughness=0.90, scale=(1.2, 1.2, 1.2), bump_strength=0.22)
-    m["bark"] = make_textured_mat("Nat_Bark", "tree_bark.png", (0.74, 0.62, 0.50, 1.0), roughness=0.88, scale=(1.8, 1.8, 1.8), bump_strength=0.32)
-    m["bark_dark"] = make_textured_mat("Nat_BarkDark", "tree_bark.png", (0.42, 0.36, 0.32, 1.0), roughness=0.90, scale=(2.0, 2.0, 2.0), bump_strength=0.34)
-    m["pine_dark"] = make_textured_mat("Nat_PineDark", "foliage_pine.png", (0.82, 0.94, 0.82, 1.0), roughness=0.82, scale=(1.6, 1.6, 1.6), bump_strength=0.28)
-    m["pine_light"] = make_textured_mat("Nat_PineLight", "foliage_pine.png", (1.02, 1.12, 0.92, 1.0), roughness=0.80, scale=(1.6, 1.6, 1.6), bump_strength=0.26)
-    m["oak_leaf"] = make_textured_mat("Nat_OakLeaf", "foliage_oak.png", (1.02, 1.06, 0.82, 1.0), roughness=0.78, scale=(1.8, 1.8, 1.8), bump_strength=0.26)
-    m["oak_leaf_hi"] = make_textured_mat("Nat_OakHi", "foliage_oak.png", (1.18, 1.18, 0.82, 1.0), roughness=0.75, scale=(1.8, 1.8, 1.8), bump_strength=0.22)
+    m["bark"] = make_textured_mat(
+        "Nature_GnarledBark", "tree_bark.png",
+        tint=(0.86, 0.78, 0.72, 1.0), roughness=0.88, specular=0.18,
+        scale=(2.2, 2.2, 2.2), bump_strength=0.45, ao_strength=0.55
+    )
+    m["pine_bark"] = make_textured_mat(
+        "Nature_PineBark", "tree_bark.png",
+        tint=(0.82, 0.60, 0.48, 1.0), roughness=0.86, specular=0.18,
+        scale=(2.4, 2.4, 2.4), bump_strength=0.42, ao_strength=0.52
+    )
+    # 2D Sprite-Based Leaf Cards (alpha-cutout + backlit sunlit translucency!)
+    m["oak_leaf_rich"] = make_leaf_card_mat(
+        "Oak_LeafCard_Rich", "leaf_oak_cluster.png",
+        tint=(0.94, 1.02, 0.90, 1.0), translucency=0.30, roughness=0.56, bump_strength=0.16
+    )
+    m["oak_leaf_sun"] = make_leaf_card_mat(
+        "Oak_LeafCard_Sunlit", "leaf_oak_sunlit.png",
+        tint=(1.06, 1.08, 0.88, 1.0), translucency=0.36, roughness=0.52, bump_strength=0.14
+    )
+    m["pine_bough"] = make_leaf_card_mat(
+        "Pine_BoughCard_Mid", "leaf_pine_bough.png",
+        tint=(0.92, 1.02, 0.94, 1.0), translucency=0.22, roughness=0.60, bump_strength=0.15
+    )
+    m["pine_bough_sun"] = make_leaf_card_mat(
+        "Pine_BoughCard_Sun", "leaf_pine_bough.png",
+        tint=(1.06, 1.12, 0.96, 1.0), translucency=0.28, roughness=0.56, bump_strength=0.14
+    )
+
+    # Slope-and-Height Blended Alpine Mountain Rock + Velvety Moss Material!
+    mat_mtn = bpy.data.materials.new("Nature_Mountain_MossRock")
+    mat_mtn.use_nodes = True
+    nt = mat_mtn.node_tree
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.84
+    if "Specular" in bsdf.inputs:
+        bsdf.inputs["Specular"].default_value = 0.25
+
+    tex_coord = nodes.new("ShaderNodeTexCoord")
+    geom = nodes.new("ShaderNodeNewGeometry")
+    sep_norm = nodes.new("ShaderNodeSeparateXYZ")
+    sep_pos = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(geom.outputs["Normal"], sep_norm.inputs["Vector"])
+    links.new(tex_coord.outputs["Object"], sep_pos.inputs["Vector"])
+
+    # Rock texture
+    map_r = nodes.new("ShaderNodeMapping")
+    map_r.inputs["Scale"].default_value = (1.1, 1.1, 1.35)
+    links.new(tex_coord.outputs["Object"], map_r.inputs["Vector"])
+    tex_rock = nodes.new("ShaderNodeTexImage")
+    tex_rock.image = load_image_cached("mountain_rock.png")
+    tex_rock.projection = 'BOX'
+    tex_rock.projection_blend = 0.22
+    links.new(map_r.outputs["Vector"], tex_rock.inputs["Vector"])
+
+    # Moss / alpine meadow grass texture draped over lower slopes & ledges
+    map_g = nodes.new("ShaderNodeMapping")
+    map_g.inputs["Scale"].default_value = (1.5, 1.5, 1.5)
+    links.new(tex_coord.outputs["Object"], map_g.inputs["Vector"])
+    tex_moss = nodes.new("ShaderNodeTexImage")
+    tex_moss.image = load_image_cached("grass_meadow.png")
+    tex_moss.projection = 'BOX'
+    tex_moss.projection_blend = 0.25
+    links.new(map_g.outputs["Vector"], tex_moss.inputs["Vector"])
+
+    # Noise perturbation so moss border is jagged and organic (like champions.jpg!)
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 3.6
+    noise.inputs["Detail"].default_value = 5.0
+    links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
+
+    # Compute moss factor: strong near base (Z < 0.72) AND on upward-facing ledges (Normal.Z > 0.56)
+    z_inv = nodes.new("ShaderNodeMapRange")
+    z_inv.inputs["From Min"].default_value = 0.12
+    z_inv.inputs["From Max"].default_value = 0.96
+    z_inv.inputs["To Min"].default_value = 1.0
+    z_inv.inputs["To Max"].default_value = 0.0
+    links.new(sep_pos.outputs["Z"], z_inv.inputs["Value"])
+
+    # Combine height + slope + noise
+    n_mul = nodes.new("ShaderNodeMath")
+    n_mul.operation = 'MULTIPLY'
+    n_mul.inputs[1].default_value = 0.55
+    links.new(noise.outputs["Fac"], n_mul.inputs[0])
+
+    s_mul = nodes.new("ShaderNodeMath")
+    s_mul.operation = 'MULTIPLY'
+    s_mul.inputs[1].default_value = 0.68
+    links.new(sep_norm.outputs["Z"], s_mul.inputs[0])
+
+    add1 = nodes.new("ShaderNodeMath")
+    add1.operation = 'ADD'
+    links.new(z_inv.outputs["Result"], add1.inputs[0])
+    links.new(s_mul.outputs["Value"], add1.inputs[1])
+
+    add2 = nodes.new("ShaderNodeMath")
+    add2.operation = 'ADD'
+    links.new(add1.outputs["Value"], add2.inputs[0])
+    links.new(n_mul.outputs["Value"], add2.inputs[1])
+
+    moss_ramp = nodes.new("ShaderNodeValToRGB")
+    moss_ramp.color_ramp.elements[0].position = 0.86
+    moss_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    moss_ramp.color_ramp.elements[1].position = 1.12
+    moss_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+    links.new(add2.outputs["Value"], moss_ramp.inputs["Fac"])
+
+    mix_col = nodes.new("ShaderNodeMixRGB")
+    links.new(moss_ramp.outputs["Color"], mix_col.inputs["Fac"])
+    links.new(tex_rock.outputs["Color"], mix_col.inputs["Color1"])
+    links.new(tex_moss.outputs["Color"], mix_col.inputs["Color2"])
+
+    # Deep dramatic AO crevices on craggy cliffs
+    ao = nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 8
+    ao.inputs["Distance"].default_value = 0.65
+    ao_ramp = nodes.new("ShaderNodeValToRGB")
+    ao_ramp.color_ramp.elements[0].position = 0.14
+    ao_ramp.color_ramp.elements[0].color = (0.24, 0.24, 0.34, 1.0)
+    ao_ramp.color_ramp.elements[1].position = 0.90
+    ao_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+    links.new(ao.outputs["AO"], ao_ramp.inputs["Fac"])
+
+    ao_mix = nodes.new("ShaderNodeMixRGB")
+    ao_mix.blend_type = 'MULTIPLY'
+    ao_mix.inputs["Fac"].default_value = 0.62
+    links.new(mix_col.outputs["Color"], ao_mix.inputs["Color1"])
+    links.new(ao_ramp.outputs["Color"], ao_mix.inputs["Color2"])
+    links.new(ao_mix.outputs["Color"], bsdf.inputs["Base Color"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.42
+    bump.inputs["Distance"].default_value = 0.06
+    links.new(tex_rock.outputs["Color"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    m["mountain"] = mat_mtn
+
+    # Craggy granite boulder material
+    m["rock"] = make_textured_mat(
+        "Nature_BoulderRock", "mountain_rock.png",
+        tint=(0.94, 0.94, 0.98, 1.0), roughness=0.80, specular=0.26,
+        scale=(1.8, 1.8, 1.8), bump_strength=0.42, ao_strength=0.58
+    )
     return m
 
 
-def make_craggy_peak(col, name, loc, base_r, height, seed, m):
-    """Sculpt a dramatic jagged craggy rock spire with vibrant moss clinging to lower/mid ridges!"""
-    rng = random.Random(seed)
+# ---------------------------------------------------------------------------
+# GEOMETRY HELPERS: CURVED TAPERED BRANCH TUBES & 2D SPRITE LEAF CARDS
+# ---------------------------------------------------------------------------
+def build_branch_tube(name, points_and_radii, col, mat, sides=9):
+    """Build an organically twisted, tapered wood branch/trunk/root tube."""
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    obj = bpy.data.objects.new(name, mesh)
+    link_to(obj, col)
+
     bm = bmesh.new()
-    rings = 7
-    segs = 11
-    ring_verts = []
-    for ir in range(rings):
-        t = ir / float(rings - 1)
-        z = height * (t ** 1.15)
-        r_base = base_r * ((1.0 - t) ** 0.78)
-        row = []
-        for iseg in range(segs):
-            ang = iseg * (2.0 * math.pi / segs) + t * 0.25
-            # Sharp vertical rocky fluted ridges
-            ridge = 1.0 + 0.34 * math.sin(ang * 3.0 + seed) + 0.20 * rng.uniform(-1.0, 1.0)
-            r = max(0.02, r_base * ridge)
-            x = loc[0] + r * math.cos(ang) + rng.uniform(-0.04, 0.04) * (1.0 - t)
-            y = loc[1] + r * math.sin(ang) + rng.uniform(-0.04, 0.04) * (1.0 - t)
-            row.append(bm.verts.new((x, y, z)))
-        ring_verts.append(row)
-    tip = bm.verts.new((loc[0] + rng.uniform(-0.08, 0.08), loc[1] + rng.uniform(-0.08, 0.08), height * 1.06))
-    for ir in range(rings - 1):
-        for iseg in range(segs):
-            ns = (iseg + 1) % segs
-            f = bm.faces.new((ring_verts[ir][iseg], ring_verts[ir][ns], ring_verts[ir + 1][ns], ring_verts[ir + 1][iseg]))
-            # Assign moss material to lower/sloped sunlit faces and dark slate rock to steep upper crags!
-            f.material_index = 1 if (ir <= 2 or (ir == 3 and (iseg % 2 == 0))) else 0
-    for iseg in range(segs):
-        ns = (iseg + 1) % segs
-        f = bm.faces.new((ring_verts[-1][iseg], ring_verts[-1][ns], tip))
-        f.material_index = 0
-    mesh = bpy.data.meshes.new(name)
+    rings = []
+    n_pts = len(points_and_radii)
+    for idx, (pt, rad) in enumerate(points_and_radii):
+        p = Vector(pt)
+        if idx == 0:
+            tangent = (Vector(points_and_radii[1][0]) - p).normalized()
+        elif idx == n_pts - 1:
+            tangent = (p - Vector(points_and_radii[idx - 1][0])).normalized()
+        else:
+            tangent = (Vector(points_and_radii[idx + 1][0]) - Vector(points_and_radii[idx - 1][0])).normalized()
+
+        up = Vector((0, 0, 1)) if abs(tangent.z) < 0.92 else Vector((1, 0, 0))
+        side_a = tangent.cross(up).normalized()
+        side_b = tangent.cross(side_a).normalized()
+        ring = []
+        for s in range(sides):
+            ang = (s / sides) * math.tau
+            # Slight organic bark gnarl irregularity
+            r_j = rad * (1.0 + 0.08 * math.sin(ang * 3.0 + idx * 1.3))
+            v = p + (side_a * math.cos(ang) + side_b * math.sin(ang)) * r_j
+            ring.append(bm.verts.new(v))
+        rings.append(ring)
+
+    for r in range(len(rings) - 1):
+        for s in range(sides):
+            ns = (s + 1) % sides
+            bm.faces.new((rings[r][s], rings[r][ns], rings[r + 1][ns], rings[r + 1][s]))
+
+    # Cap ends
+    c0 = bm.verts.new(Vector(points_and_radii[0][0]))
+    c1 = bm.verts.new(Vector(points_and_radii[-1][0]))
+    for s in range(sides):
+        ns = (s + 1) % sides
+        bm.faces.new((rings[0][ns], rings[0][s], c0))
+        bm.faces.new((rings[-1][s], rings[-1][ns], c1))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)
     bm.free()
+    obj.data.materials.append(mat)
+    set_smooth(obj, True)
+    return obj
+
+
+def add_curved_leaf_card(name, loc, rot_euler, width, height, col, mat,
+                         bend_z=0.14, arch_x=0.10, pivot_at_base=False):
+    """
+    Create a gently cupped/curved 3x3 2D sprite leaf card with exact [0..1] UVs!
+    Cupping gives 2D sprite-based foliage natural 3D light catch and lush volume
+    from the 30-degree isometric camera without ever looking like flat stickers.
+    """
+    mesh = bpy.data.meshes.new(name + "_Mesh")
     obj = bpy.data.objects.new(name, mesh)
-    obj.data.materials.append(m["rock"])
-    obj.data.materials.append(m["moss"])
-    set_smooth(obj, False)  # crisp jagged alpine rock facets!
-    col.objects.link(obj)
+    link_to(obj, col)
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    nx, ny = 3, 3
+    grid = []
+    for iy in range(ny):
+        v_coord = iy / (ny - 1)  # 0 = bottom (stem/tip), 1 = top
+        row = []
+        for ix in range(nx):
+            u_coord = ix / (nx - 1)
+            lx = (u_coord - 0.5) * width
+            if pivot_at_base:
+                # For pine boughs: V=1 (root of bough in leaf_pine_bough.png is at top of image!)
+                # So row iy=2 (V=1) sits at local Y=0 (attached to trunk), extending outward along +Y!
+                ly = (1.0 - v_coord) * height
+                # Droop gracefully outward + cup downward at edges
+                lz = -((1.0 - v_coord) ** 1.6) * bend_z * height - ((u_coord - 0.5) ** 2) * arch_x * width
+            else:
+                # For oak leaf clusters: centered at (0,0,0), slightly domed/cupped!
+                ly = (v_coord - 0.5) * height
+                r2 = ((u_coord - 0.5) * 2.0) ** 2 + ((v_coord - 0.5) * 2.0) ** 2
+                lz = (1.0 - r2 * 0.5) * bend_z * width
+            row.append((bm.verts.new((lx, ly, lz)), u_coord, v_coord))
+        grid.append(row)
+
+    for iy in range(ny - 1):
+        for ix in range(nx - 1):
+            v00, u00, w00 = grid[iy][ix]
+            v10, u10, w10 = grid[iy][ix + 1]
+            v11, u11, w11 = grid[iy + 1][ix + 1]
+            v01, u01, w01 = grid[iy + 1][ix]
+            f = bm.faces.new((v00, v10, v11, v01))
+            uvs = [(u00, w00), (u10, w10), (u11, w11), (u01, w01)]
+            for loop, uv in zip(f.loops, uvs):
+                loop[uv_layer].uv = uv
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj.location = loc
+    obj.rotation_euler = rot_euler
+    obj.data.materials.append(mat)
+    set_smooth(obj, True)
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# 1. GNARLED ANCIENT OAKS WITH 2D SPRITE-BASED LEAF CLUSTERS (oak_1, oak_2)
+# ---------------------------------------------------------------------------
+def build_oak_tree(col, variant, m):
+    rng = random.Random(500 + variant * 73)
+    s = 1.0 if variant == 1 else 0.94
+    lean_x = 0.14 if variant == 1 else -0.16
+    lean_y = -0.06 if variant == 1 else 0.12
+
+    # Flared gnarled exposed roots clutching the meadow floor
+    for ri in range(5):
+        ang = (ri / 5.0) * math.tau + rng.uniform(-0.25, 0.25)
+        rpts = [
+            ((0.0, 0.0, 0.24 * s), 0.13 * s),
+            ((math.cos(ang) * 0.24 * s, math.sin(ang) * 0.24 * s, 0.09 * s), 0.085 * s),
+            ((math.cos(ang) * 0.44 * s, math.sin(ang) * 0.44 * s, -0.01), 0.032 * s),
+        ]
+        build_branch_tube(f"Oak{variant}_Root_{ri}", rpts, col, m["bark"], sides=7)
+
+    # Crooked gnarled main oak trunk
+    trunk_pts = [
+        ((0.0, 0.0, 0.0), 0.21 * s),
+        ((lean_x * 0.35, lean_y * 0.35, 0.38 * s), 0.165 * s),
+        ((lean_x * 0.85, lean_y * 0.70, 0.78 * s), 0.138 * s),
+        ((lean_x * 1.05, lean_y * 0.95, 1.12 * s), 0.102 * s),
+    ]
+    build_branch_tube(f"Oak{variant}_Trunk", trunk_pts, col, m["bark"], sides=10)
+    crown_hub = Vector(trunk_pts[-1][0])
+
+    # Spreading gnarled primary boughs + forked secondary limbs (just like champions.jpg!)
+    branch_tips = []
+    n_boughs = 6
+    for bi in range(n_boughs):
+        az = (bi / n_boughs) * math.tau + (0.28 if variant == 1 else 0.85) + rng.uniform(-0.2, 0.2)
+        reach = rng.uniform(0.76, 1.05) * s
+        rise = rng.uniform(0.45, 0.78) * s
+        p0 = crown_hub + Vector((0, 0, -0.14 * s if bi % 2 == 0 else -0.04 * s))
+        p1 = p0 + Vector((math.cos(az) * reach * 0.48, math.sin(az) * reach * 0.48, rise * 0.56))
+        p2 = p0 + Vector((math.cos(az + 0.15) * reach, math.sin(az + 0.15) * reach, rise))
+        build_branch_tube(f"Oak{variant}_Bough_{bi}",
+                          [(p0, 0.088 * s), (p1, 0.056 * s), (p2, 0.026 * s)], col, m["bark"], sides=7)
+        branch_tips.append((p1, 0.52 * s, False))
+        branch_tips.append((p2, 0.62 * s, True))
+
+        # Two crooked secondary twigs forking off each main bough
+        for sub_side in (-1, 1):
+            s_az = az + sub_side * rng.uniform(0.48, 0.82)
+            s_len = rng.uniform(0.38, 0.58) * s
+            sp0 = p1.lerp(p2, 0.45)
+            sp1 = sp0 + Vector((math.cos(s_az) * s_len, math.sin(s_az) * s_len, rng.uniform(0.16, 0.36) * s))
+            build_branch_tube(f"Oak{variant}_Sub_{bi}_{sub_side}",
+                              [(sp0, 0.040 * s), (sp1, 0.016 * s)], col, m["bark"], sides=6)
+            branch_tips.append((sp1, 0.54 * s, True))
+
+    # Central upper canopy leader limb
+    top_p = crown_hub + Vector((lean_x * 0.2, lean_y * 0.2, 0.88 * s))
+    build_branch_tube(f"Oak{variant}_Leader",
+                      [(crown_hub, 0.075 * s), (crown_hub.lerp(top_p, 0.55) + Vector((0.08, -0.05, 0)), 0.048 * s), (top_p, 0.020 * s)],
+                      col, m["bark"], sides=7)
+    branch_tips.append((top_p, 0.64 * s, True))
+
+    # POPULATE BRANCHES WITH LAYERED 2D SPRITE-BASED LEAF CLUSTER CARDS!
+    # Camera sits toward (+X, -Y, +Z), so orienting crossed cupped cards slightly camera-facing
+    # and radially outward ensures airy, vivid, individual painted oak leaves with branches peeking through!
+    card_idx = 0
+    for center, csize, is_outer in branch_tips:
+        # 2 to 3 crossed/layered cupped 2D leaf cards per branch cluster
+        n_cards = 3 if is_outer else 2
+        for ci in range(n_cards):
+            off = Vector((rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), rng.uniform(-0.10, 0.16))) * s
+            pos = center + off
+            # Sunlit golden-emerald leaf cards on upper/NW sunlit crown, rich emerald cards inside/lower!
+            sun_score = pos.z + (-pos.x + pos.y) * 0.35
+            mat_leaf = m["oak_leaf_sun"] if (sun_score > 1.65 * s or rng.random() < 0.36) else m["oak_leaf_rich"]
+
+            # Mix camera-angled hero cards + sloped canopy cards for lush 3D volume
+            if ci == 0:
+                # Gently tilted facing upper-camera (+X, -Y, +Z) so oak leaf silhouettes read razor-crisp!
+                rx = math.radians(rng.uniform(22, 42))
+                ry = math.radians(rng.uniform(18, 38))
+                rz = math.radians(rng.uniform(-45, 45))
+            else:
+                rx = math.radians(rng.uniform(-42, 48))
+                ry = math.radians(rng.uniform(-42, 48))
+                rz = rng.uniform(0, math.tau)
+
+            w = csize * rng.uniform(0.95, 1.32)
+            h = csize * rng.uniform(0.92, 1.25)
+            add_curved_leaf_card(
+                f"Oak{variant}_LeafCard_{card_idx}",
+                pos, Euler((rx, ry, rz)), w, h, col, mat_leaf,
+                bend_z=0.18, arch_x=0.14, pivot_at_base=False
+            )
+            card_idx += 1
+
+
+# ---------------------------------------------------------------------------
+# 2. FEATHERY EVERGREEN PINES WITH 2D SPRITE-BASED PINE BOUGHS (pine_1..3)
+# ---------------------------------------------------------------------------
+def build_pine_tree(col, variant, m):
+    rng = random.Random(700 + variant * 59)
+    specs = {
+        1: (2.50, 0.96, 10, 0.50),   # Tall majestic spruce
+        2: (2.20, 0.86, 9,  0.44),   # Medium lush pine
+        3: (1.76, 0.70, 8,  0.36),   # Young slender pine
+    }
+    height, max_rad, n_tiers, skirt_z = specs[variant]
+
+    # Exposed root flare & tapered reddish-brown trunk (visible near base just like champions.jpg!)
+    trunk_pts = [
+        ((0.0, 0.0, 0.0), 0.135 * (height / 2.2)),
+        ((0.01, -0.01, height * 0.28), 0.088 * (height / 2.2)),
+        ((-0.01, 0.01, height * 0.62), 0.052 * (height / 2.2)),
+        ((0.0, 0.0, height * 0.96), 0.012),
+    ]
+    build_branch_tube(f"Pine{variant}_Trunk", trunk_pts, col, m["pine_bark"], sides=9)
+
+    for ri in range(4):
+        ang = (ri / 4.0) * math.tau + 0.4
+        build_branch_tube(f"Pine{variant}_Root_{ri}", [
+            ((0, 0, 0.14), 0.075),
+            ((math.cos(ang) * 0.24, math.sin(ang) * 0.24, -0.01), 0.024)
+        ], col, m["pine_bark"], sides=6)
+
+    # LAYERED TIERS OF DROOPING 2D SPRITE-BASED FEATHERY PINE BOUGHS!
+    card_idx = 0
+    for ti in range(n_tiers):
+        t = ti / float(n_tiers - 1)  # 0 = bottom wide skirt -> 1 = top slender spire
+        z_tier = skirt_z + t * (height - skirt_z - 0.14)
+        # Graceful conifer silhouette taper (slight graceful curve, wider near bottom)
+        tier_rad = max_rad * ((1.0 - t * 0.86) ** 0.92) + 0.12
+        n_boughs = max(4, int(round(7 - t * 3.0)))
+        az_base = ti * 1.17 + rng.uniform(-0.2, 0.2)
+
+        for bi in range(n_boughs):
+            az = az_base + (bi / n_boughs) * math.tau + rng.uniform(-0.18, 0.18)
+            # Lower boughs droop more heavily; upper boughs angle slightly upward
+            pitch = math.radians(-28 + t * 44 + rng.uniform(-6, 6))
+            roll = math.radians(rng.uniform(-16, 16))
+            b_len = tier_rad * rng.uniform(0.95, 1.22)
+            b_wid = tier_rad * rng.uniform(0.88, 1.12)
+            mat_b = m["pine_bough_sun"] if (t > 0.55 or math.cos(az - 2.3) > 0.25) else m["pine_bough"]
+
+            # Attach bough card cleanly to trunk at z_tier
+            attach = Vector((math.cos(az) * 0.04, math.sin(az) * 0.04, z_tier + rng.uniform(-0.04, 0.04)))
+            # Card extends along local +Y -> rotate around Z by (az - pi/2)
+            rot = Euler((pitch, roll, az - math.pi * 0.5), 'XYZ')
+            add_curved_leaf_card(
+                f"Pine{variant}_Bough_{card_idx}",
+                attach, rot, b_wid, b_len, col, mat_b,
+                bend_z=0.22 * (1.0 - t * 0.45), arch_x=0.16, pivot_at_base=True
+            )
+            card_idx += 1
+
+    # Delicate vertical crossed spire tip cards at the very crown of the pine!
+    for ci, cz_rot in enumerate((math.radians(35), math.radians(125))):
+        add_curved_leaf_card(
+            f"Pine{variant}_SpireTip_{ci}",
+            Vector((0, 0, height - 0.10)),
+            Euler((math.radians(-86), 0, cz_rot)),
+            0.34, 0.48, col, m["pine_bough_sun"],
+            bend_z=0.05, arch_x=0.06, pivot_at_base=True
+        )
+
+
+# ---------------------------------------------------------------------------
+# 3. DRAMATIC CRAGGY ALPINE MOUNTAINS WITH VELVETY MOSS DRAPES (mountain_1..3)
+# ---------------------------------------------------------------------------
+def create_craggy_peak(name, col, mat, center, rx, ry, height, seed=1):
+    """Build a sculpted sharp-ridged craggy fantasy cliff peak with faceted vertical ribs."""
+    rng = random.Random(seed)
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    obj = bpy.data.objects.new(name, mesh)
+    link_to(obj, col)
+
+    bm = bmesh.new()
+    n_ang = 24
+    n_rings = 11
+    # Random angular ridge ribs radiating from peak (creates dramatic Frazetta rock spires!)
+    n_ribs = 6
+    rib_phases = [rng.uniform(0, math.tau) for _ in range(3)]
+    lean_x = rng.uniform(-0.18, 0.18) * rx
+    lean_y = rng.uniform(-0.18, 0.18) * ry
+
+    rings = []
+    for ir in range(n_rings):
+        t = ir / float(n_rings - 1)  # 0 = wide flared base -> 1 = jagged razor peak
+        # Concave steep alpine spire profile
+        r_prof = ((1.0 - t) ** 0.82) * (1.0 + 0.18 * math.sin(t * math.pi))
+        z_cur = (t ** 1.12) * height
+        row = []
+        for ia in range(n_ang):
+            ang = (ia / n_ang) * math.tau
+            # Sharp star-like jagged rock ribs + cliff step ledges!
+            rib = (0.24 * abs(math.cos(ang * 2.5 + rib_phases[0]))
+                   + 0.15 * math.sin(ang * 5.0 + rib_phases[1])
+                   + 0.08 * math.cos(ang * 8.0 + rib_phases[2]))
+            crag = 1.0 + rib * (0.45 + 0.55 * (1.0 - t))
+            # Subtle horizontal rock strata overhang steps
+            ledge = 1.0 + 0.08 * math.sin(t * math.pi * 5.0 + ang * 2.0)
+            px = center[0] + lean_x * (t ** 1.4) + math.cos(ang) * rx * r_prof * crag * ledge
+            py = center[1] + lean_y * (t ** 1.4) + math.sin(ang) * ry * r_prof * crag * ledge
+            pz = z_cur + (rng.uniform(-0.04, 0.04) * height * (1.0 - t) if ir > 0 else 0.0)
+            row.append(bm.verts.new((px, py, max(0.0, pz))))
+        rings.append(row)
+
+    for ir in range(n_rings - 1):
+        for ia in range(n_ang):
+            nia = (ia + 1) % n_ang
+            bm.faces.new((rings[ir][ia], rings[ir][nia], rings[ir + 1][nia], rings[ir + 1][ia]))
+
+    # Sharp sculpted summit ridge
+    top_v = bm.verts.new((center[0] + lean_x, center[1] + lean_y, height * 1.05))
+    for ia in range(n_ang):
+        nia = (ia + 1) % n_ang
+        bm.faces.new((rings[-1][ia], rings[-1][nia], top_v))
+
+    # Ground cap
+    bot_v = bm.verts.new((center[0], center[1], 0.0))
+    for ia in range(n_ang):
+        nia = (ia + 1) % n_ang
+        bm.faces.new((rings[0][nia], rings[0][ia], bot_v))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj.data.materials.append(mat)
+    # Keep faceted sharp crag shading (flat polygons + micro-bump look WAY more jagged & painted!)
+    set_smooth(obj, False)
     return obj
 
 
 def build_mountain_cluster(col, variant, m):
     if variant == 1:
-        make_craggy_peak(col, "Mtn1_Main", (0.0, 0.0, 0.0), 0.78, 1.85, 11, m)
-        make_craggy_peak(col, "Mtn1_SubA", (-0.52, -0.24, 0.0), 0.56, 1.28, 12, m)
-        make_craggy_peak(col, "Mtn1_SubB", (0.48, 0.28, 0.0), 0.52, 1.15, 13, m)
-        make_craggy_peak(col, "Mtn1_SubC", (0.28, -0.48, 0.0), 0.44, 0.86, 14, m)
+        peaks = [
+            (( 0.02,  0.04), 0.92, 0.86, 1.98, 101),
+            ((-0.62, -0.22), 0.68, 0.62, 1.42, 102),
+            (( 0.66, -0.16), 0.66, 0.58, 1.32, 103),
+            ((-0.18,  0.54), 0.58, 0.55, 1.24, 104),
+            (( 0.24, -0.58), 0.52, 0.46, 0.88, 105),
+        ]
     elif variant == 2:
-        make_craggy_peak(col, "Mtn2_Main", (-0.15, 0.12, 0.0), 0.82, 2.05, 21, m)
-        make_craggy_peak(col, "Mtn2_Twin", (0.46, -0.22, 0.0), 0.66, 1.62, 22, m)
-        make_craggy_peak(col, "Mtn2_Low", (-0.58, -0.35, 0.0), 0.50, 0.98, 23, m)
+        peaks = [
+            ((-0.26,  0.14), 0.86, 0.78, 2.10, 201),
+            (( 0.46, -0.10), 0.78, 0.72, 1.72, 202),
+            ((-0.64, -0.34), 0.56, 0.54, 1.15, 203),
+            (( 0.14,  0.56), 0.60, 0.54, 1.28, 204),
+            (( 0.68,  0.34), 0.50, 0.48, 0.96, 205),
+        ]
     else:
-        make_craggy_peak(col, "Mtn3_Peak", (0.0, 0.0, 0.0), 0.62, 1.42, 31, m)
-        make_craggy_peak(col, "Mtn3_Shoulder", (0.42, 0.15, 0.0), 0.44, 0.92, 32, m)
+        peaks = [
+            (( 0.00,  0.02), 0.74, 0.68, 1.56, 301),
+            ((-0.44, -0.20), 0.48, 0.46, 0.96, 302),
+            (( 0.42,  0.18), 0.46, 0.44, 0.88, 303),
+        ]
+    for i, (ctr, rx, ry, h, sd) in enumerate(peaks):
+        create_craggy_peak(f"Mtn{variant}_Peak_{i}", col, m["mountain"], ctr, rx, ry, h, seed=sd)
 
 
-def build_pine_tree(col, variant, m):
-    """Build a multi-tiered lush evergreen conifer/fir matching champions.jpg!"""
-    rng = random.Random(100 + variant * 17)
-    tall = [2.15, 1.80, 1.55][variant - 1]
-    base_r = [0.64, 0.56, 0.48][variant - 1]
-    # Trunk
-    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.11, radius2=0.03, depth=tall * 0.72, location=(0, 0, tall * 0.36))
-    trunk = bpy.context.active_object
-    trunk.name = f"Pine{variant}_Trunk"
-    trunk.data.materials.append(m["bark"])
-    set_smooth(trunk, True)
-    link_to_col(trunk, col)
-
-    # 6 to 7 overlapping feathery scalloped pine tiers
-    tiers = 7 if variant == 1 else 6
-    for i in range(tiers):
-        t = i / float(tiers - 1)
-        z = 0.34 + t * (tall - 0.55)
-        r = base_r * (1.0 - t * 0.80) * rng.uniform(0.92, 1.08)
-        h = (tall / tiers) * 1.48
-        # Build scalloped jagged pine skirt boughs
-        bm = bmesh.new()
-        segs = 14
-        ring = []
-        for s in range(segs):
-            a = s * (2 * math.pi / segs) + i * 0.45
-            rad = r * (0.76 if s % 2 == 0 else 1.14)
-            dz = -0.08 if s % 2 == 1 else 0.02
-            ring.append(bm.verts.new((rad * math.cos(a), rad * math.sin(a), z + dz)))
-        top = bm.verts.new((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), z + h))
-        bot = bm.verts.new((0, 0, z + 0.04))
-        for s in range(segs):
-            ns = (s + 1) % segs
-            bm.faces.new((ring[s], ring[ns], top))
-            bm.faces.new((ring[ns], ring[s], bot))
-        mesh = bpy.data.meshes.new(f"Pine{variant}_Tier{i}")
-        bm.to_mesh(mesh)
-        bm.free()
-        o = bpy.data.objects.new(f"Pine{variant}_Tier{i}", mesh)
-        o.data.materials.append(m["pine_light"] if i >= tiers - 3 else m["pine_dark"])
-        set_smooth(o, False)
-        col.objects.link(o)
-
-
-def build_oak_tree(col, variant, m):
-    """Build a gnarled dark-barked deciduous forest oak with vibrant sunlit leaf clusters!"""
-    rng = random.Random(200 + variant * 29)
-    # Gnarled curved main trunk + 3 twisted limbs
-    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.16, radius2=0.09, depth=0.85, location=(0, 0, 0.40))
-    tr = bpy.context.active_object
-    tr.name = f"Oak{variant}_Trunk"
-    tr.rotation_euler = Euler((0.08 * variant, -0.10, 0), 'XYZ')
-    tr.data.materials.append(m["bark_dark"])
-    set_smooth(tr, True)
-    link_to_col(tr, col)
-
-    # Exposed roots
-    for k in range(4):
-        a = k * 1.57 + 0.3
-        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.08, radius2=0.02, depth=0.38,
-                                        location=(0.16 * math.cos(a), 0.16 * math.sin(a), 0.08))
-        rt = bpy.context.active_object
-        rt.rotation_euler = Euler((math.radians(72) * math.sin(a), -math.radians(72) * math.cos(a), 0), 'XYZ')
-        rt.data.materials.append(m["bark_dark"])
-        link_to_col(rt, col)
-
-    # Twisted branching limbs + lush organic sunlit leafy clusters
-    limbs = [
-        (0.0, 0.0, 1.38, 0.42),
-        (0.42, 0.22, 1.16, 0.38),
-        (-0.38, 0.28, 1.24, 0.36),
-        (0.24, -0.40, 1.08, 0.36),
-        (-0.32, -0.26, 1.02, 0.34),
-    ]
-    if variant == 2:
-        limbs = [(-x, y * 0.9, z * 0.95, r * 1.04) for (x, y, z, r) in limbs]
-
-    for i, (lx, ly, lz, cr) in enumerate(limbs):
-        # Branch connecting trunk top (0,0,0.72) to canopy cluster
-        v0 = Vector((0, 0, 0.72))
-        v1 = Vector((lx, ly, lz - 0.10))
-        mid = (v0 + v1) * 0.5
-        dvec = v1 - v0
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.055, depth=dvec.length, location=mid)
-        br = bpy.context.active_object
-        br.name = f"Oak{variant}_Branch_{i}"
-        br.rotation_euler = dvec.to_track_quat('Z', 'Y').to_euler()
-        br.data.materials.append(m["bark_dark"])
-        link_to_col(br, col)
-
-        # Multi-lobe vibrant leaf canopy puffs (sculpted faceted organic foliage!)
-        for sub in range(7):
-            ox = lx + rng.uniform(-cr * 0.72, cr * 0.72)
-            oy = ly + rng.uniform(-cr * 0.72, cr * 0.72)
-            oz = lz + rng.uniform(-cr * 0.40, cr * 0.55)
-            sr = rng.uniform(0.18, 0.30)
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=sr, location=(ox, oy, oz))
-            lf = bpy.context.active_object
-            lf.name = f"Oak{variant}_Leaf_{i}_{sub}"
-            lf.scale = (rng.uniform(0.85, 1.25), rng.uniform(0.85, 1.25), rng.uniform(0.70, 1.05))
-            lf.data.materials.append(m["oak_leaf_hi"] if oz > lz + 0.08 else m["oak_leaf"])
-            set_smooth(lf, False)
-            link_to_col(lf, col)
-
-
+# ---------------------------------------------------------------------------
+# 4. FACETED MOSSY GRANITE BOULDERS (rock_1, rock_2)
+# ---------------------------------------------------------------------------
 def build_boulders(col, variant, m):
-    rng = random.Random(300 + variant * 13)
+    rng = random.Random(900 + variant * 37)
     specs = [
-        (0.0, 0.0, 0.22, (0.38, 0.32, 0.26)),
-        (-0.34, 0.16, 0.13, (0.22, 0.20, 0.16)),
-        (0.32, -0.18, 0.11, (0.18, 0.16, 0.13)),
+        ((0.0, 0.0, 0.18), (0.42, 0.34, 0.28)),
+        ((0.32, -0.18, 0.11), (0.24, 0.20, 0.16)),
+        ((-0.28, 0.16, 0.10), (0.20, 0.18, 0.14)),
     ] if variant == 1 else [
-        (-0.10, 0.05, 0.18, (0.32, 0.26, 0.22)),
-        (0.26, 0.12, 0.14, (0.24, 0.22, 0.17)),
+        ((0.02, 0.0, 0.16), (0.36, 0.30, 0.24)),
+        ((-0.26, -0.14, 0.10), (0.22, 0.18, 0.15)),
     ]
-    for i, (x, y, z, sc) in enumerate(specs):
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(x, y, z))
-        o = bpy.context.active_object
-        o.name = f"Rock{variant}_{i}"
-        o.scale = sc
-        o.rotation_euler = Euler((rng.uniform(0, 2), rng.uniform(0, 2), rng.uniform(0, 2)), 'XYZ')
-        # Slightly roughen vertices
-        for v in o.data.vertices:
-            v.co *= rng.uniform(0.86, 1.14)
-        o.data.materials.append(m["rock"] if i == 0 else m["rock_dark"])
-        set_smooth(o, False)
-        link_to_col(o, col)
+    for bi, (loc, sc) in enumerate(specs):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=loc)
+        obj = bpy.context.active_object
+        obj.name = f"Rock{variant}_Stone_{bi}"
+        link_to(obj, col)
+        # Angular granite chisel fracture deformation
+        for v in obj.data.vertices:
+            n = (math.sin(v.co.x * 5.2 + bi) * math.cos(v.co.y * 4.7) + math.sin(v.co.z * 6.1)) * 0.16
+            v.co.x *= sc[0] * (1.0 + n + rng.uniform(-0.08, 0.08))
+            v.co.y *= sc[1] * (1.0 - n * 0.7 + rng.uniform(-0.08, 0.08))
+            v.co.z *= sc[2] * (1.0 + n * 0.6)
+            if v.co.z < -loc[2] + 0.02:
+                v.co.z = -loc[2]
+        obj.data.materials.append(m["rock"])
+        set_smooth(obj, False)
 
 
+# ---------------------------------------------------------------------------
+# RENDER PIPELINE
+# ---------------------------------------------------------------------------
 def render_nature_sprite(scene, col, out_name, res_x, res_y, target_z):
     col.hide_render = False
     setup_iso_camera(scene, res_x, res_y, target=(0, 0, target_z), tile_px_w=64)
-    scene.render.filepath = os.path.join(NATURE_DIR, out_name)
+    out_path = os.path.join(NATURE_DIR, out_name)
+    scene.render.filepath = out_path
     bpy.ops.render.render(write_still=True)
+    postprocess_sprite(out_path, saturation=1.22, contrast=1.12, warmth=1.05, sharpen_amount=0.52)
     col.hide_render = True
     anchor_y = int(round(res_y / 2.0 + target_z * math.cos(math.radians(30.0)) * (64.0 / math.sqrt(2.0))))
     print(f"Rendered nature: {out_name} ({res_x}x{res_y})")
     return {"file": out_name, "w": res_x, "h": res_y, "frames": 1, "anchor_x": res_x // 2, "anchor_y": anchor_y}
 
 
-def generate_terrain_tiles():
-    """
-    Generate crisp 64x32 seamless 2:1 isometric diamond terrain tiles directly from
-    our painterly stylized textures so neighboring tiles stitch with ZERO seam gaps!
-    Also generates feathered cobblestone road tiles and organic shoreline edges.
-    """
-    W, H = 64, 32
-    yy, xx = np.mgrid[0:H, 0:W]
-    # Exact diamond mask: |x - 31.5|/32 + |y - 15.5|/16 <= 1.0
-    dx = np.abs(xx - (W - 1) / 2.0) / (W / 2.0)
-    dy = np.abs(yy - (H - 1) / 2.0) / (H / 2.0)
-    diamond = (dx + dy) <= 1.025  # +0.5px overlap eliminates subpixel hairline cracks between tiles!
-
-    grass_tex = np.array(Image.open(os.path.join(TEX_DIR, "grass_meadow.png")).convert("RGB"), dtype=np.float32)
-    water_tex = np.array(Image.open(os.path.join(TEX_DIR, "water_azure.png")).convert("RGB"), dtype=np.float32)
-    cobble_tex = np.array(Image.open(os.path.join(TEX_DIR, "cobblestone.png")).convert("RGB"), dtype=np.float32)
-
-    # 4 natural meadow grass diamond tiles sampled at distinct offsets of the seamless texture
-    for i in range(4):
-        ox = (i * 53) % 256
-        oy = (i * 37) % 256
-        patch = np.zeros((H, W, 4), dtype=np.uint8)
-        for y in range(H):
-            for x in range(W):
-                if diamond[y, x]:
-                    # Subtle lush tint variation across variants
-                    tint = [1.0, 0.96, 1.03, 0.98][i]
-                    px = grass_tex[(y * 2 + oy) % 256, (x + ox) % 256] * tint
-                    patch[y, x, :3] = np.clip(px, 0, 255)
-                    patch[y, x, 3] = 255
-        Image.fromarray(patch, "RGBA").save(os.path.join(TERRAIN_DIR, f"grass_{i}.png"), optimize=True)
-
-    # 4 animated shimmering azure water tiles (scrolling gentle wave ripple!)
-    for f in range(4):
-        ox = f * 16
-        oy = f * 10
-        patch = np.zeros((H, W, 4), dtype=np.uint8)
-        for y in range(H):
-            for x in range(W):
-                if diamond[y, x]:
-                    px = water_tex[(y * 2 + oy) % 256, (x + ox) % 256]
-                    # Subtle sparkling wave highlight
-                    glint = 14.0 * math.sin((x * 0.25 + y * 0.35) + f * math.pi * 0.5)
-                    patch[y, x, :3] = np.clip(px + glint, 0, 255)
-                    patch[y, x, 3] = 255
-        Image.fromarray(patch, "RGBA").save(os.path.join(TERRAIN_DIR, f"water_{f}.png"), optimize=True)
-
-    # Feathered Cobblestone Road overlay (oval-diamond organic stone patch that stitches cleanly along roads!)
-    rng = np.random.default_rng(77)
-    noise = rng.uniform(-0.10, 0.10, size=(H, W))
-    road_dist = np.sqrt(((xx - 31.5) / 29.0) ** 2 + ((yy - 15.5) / 14.5) ** 2) + noise
-    road_alpha = np.clip((1.05 - road_dist) * 3.8, 0.0, 1.0)
-    road_img = np.zeros((H, W, 4), dtype=np.uint8)
-    for y in range(H):
-        for x in range(W):
-            a = int(road_alpha[y, x] * 255)
-            if a > 4:
-                px = cobble_tex[(y * 2) % 256, (x * 2) % 256]
-                road_img[y, x, :3] = np.clip(px, 0, 255)
-                road_img[y, x, 3] = a
-    Image.fromarray(road_img, "RGBA").save(os.path.join(TERRAIN_DIR, "road_overlay.png"), optimize=True)
-
-    # Soft grassy coastal overhang fringe (drawn over water tiles adjacent to grass for smooth organic shorelines!)
-    # 4 directional edge fringes corresponding to which edge of a water tile touches grass:
-    # 'nw' (top-left edge), 'ne' (top-right edge), 'sw' (bottom-left edge), 'se' (bottom-right edge)
-    nx_n = (xx - 31.5) / 32.0
-    ny_n = (yy - 15.5) / 16.0
-    # Signed distance from each of the 4 diamond sides:
-    # In diamond coords: u = nx_n + ny_n in [-1, 1] (SE is +1, NW is -1)
-    #                    v = -nx_n + ny_n in [-1, 1] (SW is +1, NE is -1)
-    u = nx_n + ny_n
-    v = -nx_n + ny_n
-    wob = np.sin(xx * 0.32 + yy * 0.25) * 0.12 + np.cos(xx * 0.18 - yy * 0.40) * 0.08
-    sides = {
-        "nw": (-u - 0.32 + wob),  # grass is NW -> encroaches from u = -1 inward!
-        "se": ( u - 0.32 + wob),
-        "ne": (-v - 0.32 + wob),
-        "sw": ( v - 0.32 + wob),
-    }
-    for sname, val in sides.items():
-        fringe = np.zeros((H, W, 4), dtype=np.uint8)
-        alpha_f = np.clip(val * 2.8, 0.0, 1.0)
-        for y in range(H):
-            for x in range(W):
-                if diamond[y, x] and alpha_f[y, x] > 0.03:
-                    a = alpha_f[y, x]
-                    # Subtle sandy/shallow shoreline tint right along the water transition!
-                    px = grass_tex[(y * 2 + 20) % 256, (x + 20) % 256]
-                    if a < 0.45:
-                        px = px * 0.85 + np.array([150.0, 145.0, 105.0]) * 0.15
-                    fringe[y, x, :3] = np.clip(px, 0, 255)
-                    fringe[y, x, 3] = int(a * 255)
-        Image.fromarray(fringe, "RGBA").save(os.path.join(TERRAIN_DIR, f"shore_{sname}.png"), optimize=True)
-
-    print("Generated all seamless isometric terrain tiles (grass, water, road, shorelines)!")
-
-
 def main():
     scene = clear_scene()
     setup_uniform_lighting(scene)
     create_shadow_catcher(size=18.0, z=0.0)
-    scene.cycles.samples = 20
-    m = make_mats()
+    scene.cycles.samples = 28
+    scene.cycles.transparent_max_bounces = 24  # crystal-clear overlapping 2D leaf cards!
+    m = make_nature_mats()
 
     names = ["Mountain1", "Mountain2", "Mountain3", "Pine1", "Pine2", "Pine3", "Oak1", "Oak2", "Rock1", "Rock2"]
     cols = {}
@@ -376,22 +644,21 @@ def main():
         c.hide_render = True
 
     meta = {}
-    meta["mountain_1"] = render_nature_sprite(scene, cols["Mountain1"], "mountain_1.png", 208, 184, 0.82)
-    meta["mountain_2"] = render_nature_sprite(scene, cols["Mountain2"], "mountain_2.png", 216, 192, 0.90)
-    meta["mountain_3"] = render_nature_sprite(scene, cols["Mountain3"], "mountain_3.png", 144, 144, 0.65)
-    meta["pine_1"] = render_nature_sprite(scene, cols["Pine1"], "pine_1.png", 152, 176, 0.95)
-    meta["pine_2"] = render_nature_sprite(scene, cols["Pine2"], "pine_2.png", 144, 160, 0.85)
-    meta["pine_3"] = render_nature_sprite(scene, cols["Pine3"], "pine_3.png", 104, 136, 0.72)
-    meta["oak_1"] = render_nature_sprite(scene, cols["Oak1"], "oak_1.png", 176, 160, 0.78)
-    meta["oak_2"] = render_nature_sprite(scene, cols["Oak2"], "oak_2.png", 176, 160, 0.78)
+    meta["mountain_1"] = render_nature_sprite(scene, cols["Mountain1"], "mountain_1.png", 216, 192, 0.84)
+    meta["mountain_2"] = render_nature_sprite(scene, cols["Mountain2"], "mountain_2.png", 224, 200, 0.92)
+    meta["mountain_3"] = render_nature_sprite(scene, cols["Mountain3"], "mountain_3.png", 152, 152, 0.66)
+    meta["pine_1"] = render_nature_sprite(scene, cols["Pine1"], "pine_1.png", 160, 192, 1.05)
+    meta["pine_2"] = render_nature_sprite(scene, cols["Pine2"], "pine_2.png", 152, 176, 0.94)
+    meta["pine_3"] = render_nature_sprite(scene, cols["Pine3"], "pine_3.png", 120, 148, 0.78)
+    meta["oak_1"] = render_nature_sprite(scene, cols["Oak1"], "oak_1.png", 192, 184, 0.92)
+    meta["oak_2"] = render_nature_sprite(scene, cols["Oak2"], "oak_2.png", 192, 184, 0.92)
     meta["rock_1"] = render_nature_sprite(scene, cols["Rock1"], "rock_1.png", 88, 72, 0.22)
     meta["rock_2"] = render_nature_sprite(scene, cols["Rock2"], "rock_2.png", 80, 68, 0.20)
 
     with open(os.path.join(NATURE_DIR, "nature_meta.json"), "w") as fp:
         json.dump(meta, fp, indent=2)
 
-    generate_terrain_tiles()
-    print("ALL 3D NATURE & TERRAIN ASSETS COMPLETE!")
+    print("ALL 2D-LEAF-SPRITE TREES & ALPINE NATURE ASSETS COMPLETE!")
 
 
 if __name__ == "__main__":
