@@ -201,17 +201,20 @@ def wing_card(name, kind):
             a = (mask * (170 + 60 * t)).astype(np.uint8)
             return Image.fromarray(np.dstack([np.clip(col, 0, 255).astype(np.uint8), a]), "RGBA")
 
-        specs = [(250 * K, 215 * K, 170 * K, 66 * K, 0.22, (255, 220, 150), (190, 170, 255)),
-                 (300 * K, 120 * K, 230 * K, 95 * K, -0.18, (255, 170, 230), (150, 255, 245))]
+        specs = [(250 * K, 215 * K, 170 * K, 66 * K, 0.22, (255, 200, 90), (170, 130, 255)),
+                 (300 * K, 120 * K, 230 * K, 95 * K, -0.18, (255, 120, 215), (110, 240, 255))]
         for sp in specs:
             canvas = Image.alpha_composite(canvas, lobe(*sp))
-        d = ImageDraw.Draw(canvas)
+        vein_layer = Image.new("RGBA", size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(vein_layer)
         for (cx, cy, rx, ry, rot, _, _) in specs:
             for k in range(-4, 5):
                 ex = cx + math.cos(rot) * rx * 0.92 - math.sin(rot) * ry * k * 0.2
                 ey = cy + math.sin(rot) * rx * 0.92 + math.cos(rot) * ry * k * 0.2 + k * ry * 0.1
                 d.line([(cx - rx * 0.95, cy), (ex, ey)], fill=(255, 255, 255, 150), width=3)
-        im = canvas
+        vm = np.asarray(vein_layer).copy()
+        vm[..., 3] = (vm[..., 3].astype(np.float32) * (np.asarray(canvas)[..., 3] > 40)).astype(np.uint8)
+        im = Image.alpha_composite(canvas, Image.fromarray(vm, "RGBA"))
     else:
         mask_im = Image.new("L", size, 0)
         d = ImageDraw.Draw(mask_im)

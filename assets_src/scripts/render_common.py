@@ -315,8 +315,10 @@ def make_textured_mat(name, tex_file=None, tint=(1.0, 1.0, 1.0, 1.0),
     links.new(color_socket, bsdf.inputs["Base Color"])
 
     if emission_color is not None and emission_strength > 0.0:
-        if "Emission" in bsdf.inputs:
-            bsdf.inputs["Emission"].default_value = (*emission_color[:3], 1.0)
+        for _ek in ("Emission Color", "Emission"):   # Blender 4.x+ renamed the socket
+            if _ek in bsdf.inputs:
+                bsdf.inputs[_ek].default_value = (*emission_color[:3], 1.0)
+                break
         if "Emission Strength" in bsdf.inputs:
             bsdf.inputs["Emission Strength"].default_value = emission_strength
 
