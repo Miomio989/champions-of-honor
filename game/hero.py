@@ -1,0 +1,152 @@
+"""
+Hero entity state, RPG attributes, artifacts, and smooth 8-directional
+tile-by-tile mounted gallop animation.
+"""
+from typing import List, Tuple
+from game.constants import HERO_BASE_MP, DELTA_TO_DIR
+from game.pathfinding import step_cost
+
+
+class Hero:
+    def __init__(self, gx=9, gy=12, direction="E"):
+        self.name = "Sir Aldric"
+        self.title = "Knight of Valenhold"
+        self.gx = gx
+        self.gy = gy
+        self.vis_gx = float(gx)
+        self.vis_gy = float(gy)
+        self.direction = direction
+
+        # Classic HoMM RPG stats
+        self.level = 1
+        self.xp = 0
+        self.xp_next = 1000
+        self.attack = 2
+        self.defense = 2
+        self.spell_power = 1
+        self.knowledge = 2
+        self.mana = 20
+        self.morale = 0
+        self.luck = 0
+
+        self.max_mp = HERO_BASE_MP
+        self.mp = HERO_BASE_MP
+        self.artifacts: List[str] = []
+
+        # Smooth movement animation state
+        self.move_queue: List[Tuple[int, int]] = []
+        self.moving = False
+        self._step_from = (gx, gy)
+        self._step_to = (gx, gy)
+        self._step_t = 0.0
+        self._step_speed = 4.6  # tiles per second (~215ms/tile smooth HoMM gallop!)
+        self.anim_time = 0.0
+        self._pending_arrival_callback = None
+
+    @property
+    def max_mana(self):
+        return self.knowledge * 10
+
+    def gain_xp(self, amount):
+        self.xp += amount
+        leveled = False
+        while self.xp >= self.xp_next:
+            self.level += 1
+            self.xp_next = int(self.xp_next * 1.65)
+            # Knight primary stat growth
+            if self.level % 2 == 0:
+                self.attack += 1
+            else:
+                self.defense += 1
+            leveled = True
+        return leveled
+
+    def new_day(self):
+        self.mp = self.max_mp
+        if self.mana < self.max_mana:
+            self.mana = min(self.max_mana, self.mana + 2)
+
+    def start_path(self, path: List[Tuple[int, int]]):
+        if not path:
+            return
+        self.move_queue = list(path)
+        self.moving = False
+
+    def stop_movement(self):
+        self.move_queue.clear()
+
+    def update(self, dt, game_map, audio):
+        """
+        Advance animation & smooth tile movement.
+        Returns (arrived_tile_or_None, stopped_out_of_mp_bool).
+        """
+        self.anim_time += dt
+        arrived_tile = None
+        out_of_mp = False
+
+        if not self.moving and self.move_queue:
+            nxt = self.move_queue[0]
+            cost = step_cost(game_map, self.gx, self.gy, nxt[0], nxt[1])
+            if self.mp >= cost:
+                self.mp -= cost
+                self._step_from = (self.gx, self.gy)
+                self._step_to = nxt
+                self._step_t = 0.0
+                dx = nxt[0] - self.gx
+                dy = nxt[1] - self.gy
+                self.direction = DELTA_TO_DIR.get((dx, dy), self.direction)
+                self.moving = True
+                audio.play_sfx("hoof_step", volume=0.42)
+            else:
+                # Out of movement points for today — keep path preview for next turn!
+                self.move_queue.clear()
+                out_of_mp = True
+
+        if self.moving:
+            self._step_t += dt * self._step_speed
+            if self._step_t >= 1.0:
+                self.gx, self.gy = self._step_to
+                self.vis_gx = float(self.gx)
+                self.vis_gy = float(self.gy)
+                self.moving = False
+                if self.move_queue and self.move_queue[0] == self._step_to:
+                    self.move_queue.pop(0)
+                arrived_tile = (self.gx, self.gy)
+            else:
+                t = self._step_t
+                self.vis_gx = self._step_from[0] + (self._step_to[0] - self._step_from[0]) * t
+                self.vis_gy = self._step_from[1] + (self._step_to[1] - self._step_from[1]) * t
+
+        return arrived_tile, out_of_mp
+
+    def to_dict(self):
+        return {
+            "gx": self.gx, "gy": self.gy, "direction": self.direction,
+            "level": self.level, "xp": self.xp, "xp_next": self.xp_next,
+            "attack": self.attack, "defense": self.defense,
+            "spell_power": self.spell_power, "knowledge": self.knowledge,
+            "mana": self.mana, "morale": self.morale, "luck": self.luck,
+            "mp": self.mp, "max_mp": self.max_mp, "artifacts": list(self.artifacts),
+        }
+
+    def from_dict(self, d):
+        self.gx = int(d.get("gx", 9))
+        self.gy = int(d.get("gy", 12))
+        self.vis_gx = float(self.gx)
+        self.vis_gy = float(self.gy)
+        self.direction = d.get("direction", "E")
+        self.level = int(d.get("level", 1))
+        self.xp = int(d.get("xp", 0))
+        self.xp_next = int(d.get("xp_next", 1000))
+        self.attack = int(d.get("attack", 2))
+        self.defense = int(d.get("defense", 2))
+        self.spell_power = int(d.get("spell_power", 1))
+        self.knowledge = int(d.get("knowledge", 2))
+        self.mana = int(d.get("mana", 20))
+        self.morale = int(d.get("morale", 0))
+        self.luck = int(d.get("luck", 0))
+        self.mp = int(d.get("mp", HERO_BASE_MP))
+        self.max_mp = int(d.get("max_mp", HERO_BASE_MP))
+        self.artifacts = list(d.get("artifacts", []))
+        self.move_queue.clear()
+        self.moving = False

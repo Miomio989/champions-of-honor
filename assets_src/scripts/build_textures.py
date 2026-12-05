@@ -233,7 +233,7 @@ def make_water(size=256):
     n1 = tileable_fbm(size, 5, 6, seed=1201)
     n2 = tileable_fbm(size, 4, 16, seed=1202)
     yy, xx = np.mgrid[0:size, 0:size]
-    wave = np.sin(xx * 0.14 + yy * 0.10 + n1 * 6.0) * 0.5 + 0.5
+    wave = np.sin(xx * (2.0 * math.pi * 5.0 / size) + yy * (2.0 * math.pi * 4.0 / size) + n1 * 4.2) * 0.5 + 0.5
     shimmer = np.clip((wave * 0.6 + n2 * 0.4 - 0.55) * 2.5, 0, 1)
     r = 46 + wave * 34 + shimmer * 64
     g = 104 + wave * 42 + shimmer * 58

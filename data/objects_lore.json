@@ -1,0 +1,113 @@
+{
+  "castle": {
+    "name": "Fortress of Valenhold",
+    "category": "Town",
+    "lore": "A sturdy timber-and-stone bastion guarding the western coast of Valenhold Meadow. Its banners fly the royal azure of the Realm.",
+    "visit_text": "The garrison watchmen salute your banner from the crenellations. Town management screens are sealed in this pre-alpha chronicle, yet your Knight rests briefly by the courtyard well and restores his spirit (+10 Mana)."
+  },
+  "windmill": {
+    "name": "Old Post Windmill",
+    "category": "Weekly Resource",
+    "lore": "A weathered oak post-mill whose sails turn steadily in the sea breeze. The miller sets aside surplus supplies once each week.",
+    "visit_text": "The kindly miller greets you with a bow and offers this week's harvest surplus to aid your expedition."
+  },
+  "fountain": {
+    "name": "Fountain of Youth",
+    "category": "Shrine",
+    "lore": "Ancient marble tiers spilling crystalline azure water. Legends say drinking here revitalizes weary steeds and lifts the heart.",
+    "visit_text": "You drink from the sparkling enchanted waters. Your warhorse snorts with renewed vigor! (+400 Movement Points today, +1 Morale until next week.)"
+  },
+  "cemetery": {
+    "name": "Silent Crypts of Mirewood",
+    "category": "Dark Landmark",
+    "lore": "Weathered marble headstones and an octagonal mausoleum encircled by wrought iron. A chill mist lingers behind the rusted gate.",
+    "visit_text": "You step cautiously past the iron gates. No undead stir in this peaceful pre-alpha build, yet tucked behind the mausoleum altar lies an abandoned pouch of ancient silver and gold (+500 Gold)."
+  },
+  "gold_mine": {
+    "name": "Valenhold Gold Mine",
+    "category": "Mine",
+    "lore": "A timber headframe and ore chute pouring gleaming nuggets from a rich coastal vein. Yields +1,000 Gold each day once claimed.",
+    "visit_text": "You raise the royal azure standard above the watchtower! The miners cheer and pledge their daily yield (+1,000 Gold per day) to your treasury."
+  },
+  "fairy_ring": {
+    "name": "Ring of the Fae",
+    "category": "Mystic Shrine",
+    "lore": "Luminous fairytale toadstools glowing with emerald starlight. Travelers blessed by the woodland fae enjoy uncanny fortune.",
+    "visit_text": "Shimmering motes swirl around your cloak as distant flute music drifts across the grass. You feel fortune smile upon your journey! (+1 Luck, +100 Movement Points.)"
+  },
+  "magic_well": {
+    "name": "Arcane Shrine Well",
+    "category": "Magic Shrine",
+    "lore": "A brick-and-marble rune well crowned with a horned iron cradle and a floating emerald crystal humming with arcane power.",
+    "visit_text": "The emerald orb flares with gentle arcane resonance. Your spellcraft reserves overflow to maximum capacity! (Mana fully restored; +1 Knowledge on first visit.)"
+  },
+  "cauldron": {
+    "name": "Witch's Bubbling Cauldron",
+    "category": "Encounter",
+    "lore": "A heavy cast-iron pot simmering with pearlescent brew over crackling embers beside the cobblestone road.",
+    "visit_text": "You ladle a cautious sip of the glowing herbal elixir. Strange runic visions sharpen your mind! (+1 Spell Power permanently.)"
+  },
+  "campfire": {
+    "name": "Traveler's Campfire",
+    "category": "Pickup",
+    "lore": "A crackling wayside fire left by merchants hurrying toward the coast. A few coin pouches and supplies sit beside the logs.",
+    "visit_text": "Searching around the warm embers, you recover a traveler's cache left behind for honest knights of the realm."
+  },
+  "treasure_chest": {
+    "name": "Treasure Chest",
+    "category": "Treasure",
+    "lore": "An iron-bound oak chest overflowing with minted royal sovereigns and uncut jewels.",
+    "visit_text": "You pry open the heavy iron clasp to reveal gleaming riches! Will you claim the gold for your coffers, or distribute it among the local peasants to earn renown and experience?"
+  },
+  "golden_armor": {
+    "name": "Cuirass of the Lionheart",
+    "category": "Artifact",
+    "lore": "A radiant hovering plate cuirass forged by ancient paladins. Grants +2 Defense and +1 Attack while carried.",
+    "visit_text": "The legendary Cuirass of the Lionheart settles lightly onto your shoulders with a golden chime! (+2 Defense, +1 Attack permanently.)"
+  },
+  "wood_pile": {
+    "name": "Cut Timber Stack",
+    "category": "Resource",
+    "lore": "Seasoned oak logs felled from the western pines, ready for carpentry and fortification."
+  },
+  "gold_pile": {
+    "name": "Heap of Gold",
+    "category": "Resource",
+    "lore": "A glittering mound of sovereigns spilled along the King's Cobblestone Road."
+  },
+  "sulfur_pile": {
+    "name": "Crystalline Sulfur",
+    "category": "Resource",
+    "lore": "Bright volcanic brimstone prized by alchemists and royal mages."
+  },
+  "gems_pile": {
+    "name": "Cache of Precious Gems",
+    "category": "Resource",
+    "lore": "Uncut rubies, sapphires, and emeralds sparkling in the grass."
+  },
+  "crystal_cluster": {
+    "name": "Arcane Crystal Spires",
+    "category": "Resource",
+    "lore": "Violet and azure mana crystals jutting naturally from the southeastern meadow."
+  },
+  "mountain": {
+    "name": "Craggy Moss Peaks",
+    "category": "Terrain",
+    "lore": "Steep slate crags cloaked in emerald moss. Impassable to mounted knights."
+  },
+  "pine": {
+    "name": "Highland Evergreen",
+    "category": "Terrain",
+    "lore": "Tall fragrant pines dense enough to block horsemen."
+  },
+  "oak": {
+    "name": "Ancient Meadow Oak",
+    "category": "Terrain",
+    "lore": "Gnarled sunlit oaks forming the eastern woodland grove."
+  },
+  "rock": {
+    "name": "Granite Boulders",
+    "category": "Terrain",
+    "lore": "Weathered boulders scattered across the pasture."
+  }
+}

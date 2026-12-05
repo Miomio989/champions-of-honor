@@ -1,0 +1,120 @@
+"""
+Portable asset loader and spritesheet cache optimized for low-end 2010 GPUs.
+Loads all pre-rendered PNG sprites via pygame.image.load and convert_alpha().
+"""
+import os
+import json
+import pygame
+from game.constants import SPRITES_DIR, DATA_DIR, DIRECTIONS
+
+
+class SpriteAnim:
+    """Container for static or animated pre-rendered sprite frames and anchor."""
+    def __init__(self, frames, anchor_x, anchor_y, fps=6.0):
+        self.frames = frames
+        self.anchor_x = anchor_x
+        self.anchor_y = anchor_y
+        self.fps = fps
+
+    def get_frame(self, elapsed_time, phase_offset=0.0):
+        if len(self.frames) == 1:
+            return self.frames[0]
+        idx = int((elapsed_time + phase_offset) * self.fps) % len(self.frames)
+        return self.frames[idx]
+
+
+class AssetManager:
+    def __init__(self):
+        self.terrain = {}
+        self.structures = {}
+        self.pickups = {}
+        self.nature = {}
+        self.ui = {}
+        self.hero_anims = {}  # anim_name -> {dir_name: [Surface, ...]}
+        self.hero_meta = {}
+        self.hero_portrait = None
+        self.lore = {}
+
+    def _load_img(self, path, alpha=True):
+        surf = pygame.image.load(path)
+        try:
+            return surf.convert_alpha() if alpha else surf.convert()
+        except pygame.error:
+            return surf
+
+    def load_all(self):
+        # Load Lore JSON
+        lore_path = os.path.join(DATA_DIR, "objects_lore.json")
+        if os.path.exists(lore_path):
+            with open(lore_path, "r", encoding="utf-8") as f:
+                self.lore = json.load(f)
+
+        # 1. Terrain tiles
+        tdir = os.path.join(SPRITES_DIR, "terrain")
+        self.terrain["grass"] = [self._load_img(os.path.join(tdir, f"grass_{i}.png")) for i in range(4)]
+        self.terrain["water"] = [self._load_img(os.path.join(tdir, f"water_{i}.png")) for i in range(4)]
+        self.terrain["water_bg"] = [self._load_img(os.path.join(tdir, f"water_bg_{i}.png"), alpha=False) for i in range(4)]
+        self.terrain["road"] = self._load_img(os.path.join(tdir, "road_overlay.png"))
+        self.terrain["shore"] = {
+            side: self._load_img(os.path.join(tdir, f"shore_{side}.png"))
+            for side in ("nw", "ne", "sw", "se")
+        }
+
+        # 2. Hero 8-direction Idle & Move spritesheets + Portrait
+        hdir = os.path.join(SPRITES_DIR, "hero")
+        with open(os.path.join(hdir, "hero_meta.json"), "r", encoding="utf-8") as f:
+            self.hero_meta = json.load(f)
+        fw = self.hero_meta["frame_w"]
+        fh = self.hero_meta["frame_h"]
+        dirs = self.hero_meta.get("directions", DIRECTIONS)
+        for anim_name, info in self.hero_meta["animations"].items():
+            sheet = self._load_img(os.path.join(hdir, info["sheet"]))
+            nframes = info["frames"]
+            per_dir = {}
+            for row, dname in enumerate(dirs):
+                frames = []
+                for col in range(nframes):
+                    rect = pygame.Rect(col * fw, row * fh, fw, fh)
+                    sub = pygame.Surface((fw, fh), pygame.SRCALPHA)
+                    sub.blit(sheet, (0, 0), rect)
+                    frames.append(sub)
+                per_dir[dname] = frames
+            self.hero_anims[anim_name] = per_dir
+        self.hero_portrait = self._load_img(os.path.join(hdir, "hero_portrait.png"))
+
+        # 3. Structures, Pickups, Nature
+        self._load_group(os.path.join(SPRITES_DIR, "structures"), "structures_meta.json", self.structures)
+        self._load_group(os.path.join(SPRITES_DIR, "pickups"), "pickups_meta.json", self.pickups)
+        self._load_group(os.path.join(SPRITES_DIR, "nature"), "nature_meta.json", self.nature)
+
+        # 4. UI Icons, Path Arrows, Flag
+        udir = os.path.join(SPRITES_DIR, "ui")
+        for fname in os.listdir(udir):
+            if fname.endswith(".png"):
+                key = os.path.splitext(fname)[0]
+                self.ui[key] = self._load_img(os.path.join(udir, fname))
+
+    def _load_group(self, folder, meta_name, target_dict):
+        with open(os.path.join(folder, meta_name), "r", encoding="utf-8") as f:
+            meta = json.load(f)
+        for key, info in meta.items():
+            sheet = self._load_img(os.path.join(folder, info["file"]))
+            w, h = info["w"], info["h"]
+            nframes = info.get("frames", 1)
+            fps = info.get("fps", 6.0)
+            frames = []
+            for i in range(nframes):
+                if nframes == 1:
+                    frames.append(sheet)
+                else:
+                    sub = pygame.Surface((w, h), pygame.SRCALPHA)
+                    sub.blit(sheet, (0, 0), pygame.Rect(i * w, 0, w, h))
+                    frames.append(sub)
+            target_dict[key] = SpriteAnim(frames, info["anchor_x"], info["anchor_y"], fps=fps)
+
+    def get_sprite(self, category, sprite_key):
+        if category == "structures":
+            return self.structures[sprite_key]
+        if category == "pickups":
+            return self.pickups[sprite_key]
+        return self.nature[sprite_key]

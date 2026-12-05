@@ -1,0 +1,56 @@
+"""
+Strictly portable JSON Save / Load manager.
+All save files are stored exclusively inside ./saves/ inside the game folder.
+"""
+import os
+import json
+from game.constants import SAVES_DIR
+
+QUICKSAVE_FILE = os.path.join(SAVES_DIR, "quicksave.json")
+
+
+def save_game(hero, game_map, resources, calendar, cam_x, cam_y):
+    os.makedirs(SAVES_DIR, exist_ok=True)
+    obj_states = {
+        o.obj_id: {
+            "collected": o.collected,
+            "visited": o.visited,
+            "claimed": o.claimed,
+        }
+        for o in game_map.objects
+    }
+    data = {
+        "version": "0.01.0.0",
+        "hero": hero.to_dict(),
+        "resources": dict(resources),
+        "calendar": dict(calendar),
+        "camera": {"x": cam_x, "y": cam_y},
+        "objects": obj_states,
+    }
+    with open(QUICKSAVE_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    return True
+
+
+def load_game(hero, game_map, resources, calendar):
+    if not os.path.exists(QUICKSAVE_FILE):
+        return None
+    with open(QUICKSAVE_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    hero.from_dict(data.get("hero", {}))
+    for k, v in data.get("resources", {}).items():
+        if k in resources:
+            resources[k] = int(v)
+    for k, v in data.get("calendar", {}).items():
+        if k in calendar:
+            calendar[k] = int(v)
+    obj_states = data.get("objects", {})
+    for o in game_map.objects:
+        st = obj_states.get(o.obj_id)
+        if st:
+            o.collected = bool(st.get("collected", False))
+            o.visited = bool(st.get("visited", False))
+            o.claimed = bool(st.get("claimed", False))
+    game_map.rebuild_index()
+    cam = data.get("camera", {})
+    return float(cam.get("x", 0.0)), float(cam.get("y", 0.0))
