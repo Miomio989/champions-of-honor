@@ -36,12 +36,18 @@ def main():
     from game.engine import ChampionsEngine
 
     start_res = RES_480P if "--480p" in sys.argv else RES_720P
-    engine = ChampionsEngine(start_res=start_res)
+    stage = "desert" if ("--stage" in sys.argv and "desert" in sys.argv) else "valenhold"
+    engine = ChampionsEngine(start_res=start_res, stage=stage)
 
     # Optional headless verification & visuals-preview generator hook
     if "--render-previews" in sys.argv:
         out_stage = os.path.join(ROOT_DIR, "visuals-preview", "stage_valenhold_meadow.png")
         os.makedirs(os.path.dirname(out_stage), exist_ok=True)
+        engine.set_stage("desert")
+        out_desert = os.path.join(ROOT_DIR, "visuals-preview", "stage_sunscorch_dunes.png")
+        engine.render_stage_preview_image(out_desert, 1024, 620)
+        print("Saved stage preview:", out_desert)
+        engine.set_stage("valenhold")
         engine.render_stage_preview_image(out_stage, 1024, 620)
         print("Saved stage preview:", out_stage)
 

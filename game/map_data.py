@@ -33,7 +33,10 @@ class MapObject:
 
 
 class GameMap:
-    def __init__(self):
+    def __init__(self, stage="valenhold"):
+        self.stage = stage
+        self.theme = "meadow"
+        self.cam_center = (12.2, 11.4)
         self.width = 26
         self.height = 26
         self.name = "Valenhold Meadow"
@@ -46,7 +49,11 @@ class GameMap:
         self.blocked_map: Dict[Tuple[int, int], MapObject] = {}
         self.trigger_map: Dict[Tuple[int, int], MapObject] = {}
 
-        self._build_valenhold_meadow()
+        if stage == "desert":
+            from game.desert_stage import build_sunscorch
+            build_sunscorch(self)
+        else:
+            self._build_valenhold_meadow()
         self.rebuild_index()
 
     def in_bounds(self, gx, gy):

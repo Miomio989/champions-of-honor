@@ -5,7 +5,7 @@ Compatible with Python 3.10.0+ and low-end 2010 hardware (720p default, 480p sup
 import os
 
 GAME_TITLE = "Champions of Honor"
-GAME_VERSION = "v0.02.0.0 Pre-Alpha"
+GAME_VERSION = "v0.03.0.0 Pre-Alpha"
 
 # Strictly portable base directory (folder containing coh.py)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,6 +31,7 @@ FPS_CAP = 60
 TERRAIN_WATER = 0
 TERRAIN_GRASS = 1
 TERRAIN_ROAD = 2
+TERRAIN_SAND = 3
 
 # Movement Costs (classic HoMM scale)
 COST_GRASS_ORTHO = 100

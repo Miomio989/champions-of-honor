@@ -22,7 +22,8 @@ from game.save_load import save_game, load_game
 
 
 class ChampionsEngine:
-    def __init__(self, start_res=RES_720P):
+    def __init__(self, start_res=RES_720P, stage="valenhold"):
+        self.stage = stage
         pygame.init()
         pygame.display.set_caption(f"{GAME_TITLE} — {GAME_VERSION}")
         self.screen_size = start_res
@@ -49,7 +50,7 @@ class ChampionsEngine:
         self.reset_world()
 
     def reset_world(self):
-        self.game_map = GameMap()
+        self.game_map = GameMap(self.stage)
         sx, sy = self.game_map.hero_start
         self.hero = Hero(sx, sy, self.game_map.hero_start_dir)
         self.resources = {
@@ -68,12 +69,19 @@ class ChampionsEngine:
         self.hover_tile = None
 
         # Center camera on island center matching champions.jpg framing!
-        cx, cy = grid_to_world(12.2, 11.4)
+        cx, cy = grid_to_world(*self.game_map.cam_center)
         self.cam_x = float(cx)
         self.cam_y = float(cy)
         self.ui.minimap_surf = None
         self.ui.close_modal()
-        self.ui.set_status("Welcome to Valenhold Meadow! Click a tile to plot path; click again to ride.", 6.0)
+        self.ui.set_status(f"Welcome to {self.game_map.name}! Click a tile to plot path; click again to ride.", 6.0)
+
+    def set_stage(self, stage):
+        self.stage = stage
+        self.reset_world()
+
+    def _switch_stage(self):
+        self.set_stage("desert" if self.stage == "valenhold" else "valenhold")
 
     def _center_camera_on_hero(self):
         wx, wy = grid_to_world(self.hero.vis_gx, self.hero.vis_gy)
@@ -178,7 +186,7 @@ class ChampionsEngine:
             return
 
         # 3. Golden Cuirass Artifact
-        if obj.obj_type == "golden_armor":
+        if obj.obj_type in ("golden_armor", "plate_cuirass", "archmage_robe", "clover_of_fortune", "lion_shield"):
             self.hero.stop_movement()
             art = obj.payload.get("artifact", "Cuirass of the Lionheart")
             self.hero.artifacts.append(art)
@@ -314,6 +322,13 @@ class ChampionsEngine:
             return
 
         # 12. Castle Fortress Gate
+        if obj.obj_type in ("ziggurat", "crystal_tower", "nomad_manor", "sun_temple", "oasis"):
+            self.hero.stop_movement()
+            obj.visited = True
+            self.audio.play_sfx("shrine_magic", 0.6)
+            self.ui.open_info_modal(title, visit_txt, "Landmark Visited")
+            return
+
         if obj.obj_type == "castle":
             self.hero.stop_movement()
             self.hero.mana = min(self.hero.max_mana, self.hero.mana + 10)
@@ -494,6 +509,9 @@ class ChampionsEngine:
                     self._handle_ui_action("quicksave")
                 elif ev.key == pygame.K_F9:
                     self._handle_ui_action("quickload")
+                if event.key == pygame.K_F2:
+                    self._switch_stage()
+                    continue
                 elif ev.key == pygame.K_F11:
                     self._handle_ui_action("toggle_res")
 
@@ -617,7 +635,7 @@ class ChampionsEngine:
     def render_stage_preview_image(self, out_path, width=1024, height=640):
         """Render clean full isometric stage image (as rendered in-game) for ./visuals-preview."""
         surf = pygame.Surface((width, height))
-        cx, cy = grid_to_world(12.2, 11.4)
+        cx, cy = grid_to_world(*self.game_map.cam_center)
         self.renderer.render_world(
             surf, pygame.Rect(0, 0, width, height),
             self.game_map, self.hero, cx, cy, elapsed=0.0,

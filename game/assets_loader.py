@@ -65,6 +65,8 @@ class AssetManager:
         self.terrain["grass"] = _load_seq("grass_", alpha=True)
         self.terrain["water"] = _load_seq("water_", alpha=True)
         self.terrain["water_bg"] = _load_seq("water_bg_", alpha=False)
+        self.terrain["sand"] = _load_seq("sand_", alpha=True)
+        self.terrain["sand_bg"] = [self._load_img(os.path.join(tdir, "sand_bg.png"), alpha=False)]
         self.terrain["road"] = self._load_img(os.path.join(tdir, "road_overlay.png"))
         self.terrain["shore"] = {
             side: self._load_img(os.path.join(tdir, f"shore_{side}.png"))
@@ -97,6 +99,8 @@ class AssetManager:
         self._load_group(os.path.join(SPRITES_DIR, "structures"), "structures_meta.json", self.structures)
         self._load_group(os.path.join(SPRITES_DIR, "pickups"), "pickups_meta.json", self.pickups)
         self._load_group(os.path.join(SPRITES_DIR, "nature"), "nature_meta.json", self.nature)
+        self.creatures = {}
+        self._load_group(os.path.join(SPRITES_DIR, "creatures"), "creatures_meta.json", self.creatures)
 
         # 4. UI Icons, Path Arrows, Flag
         udir = os.path.join(SPRITES_DIR, "ui")
@@ -128,4 +132,6 @@ class AssetManager:
             return self.structures[sprite_key]
         if category == "pickups":
             return self.pickups[sprite_key]
+        if category == "creatures":
+            return self.creatures[sprite_key]
         return self.nature[sprite_key]

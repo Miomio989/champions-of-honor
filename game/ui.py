@@ -222,6 +222,8 @@ class GameUI:
                     col = (44, 102, 152)
                 elif t == TERRAIN_ROAD:
                     col = (146, 142, 154)
+                elif t == 3:
+                    col = (214, 178, 112)
                 else:
                     col = (74, 132, 48)
                 if (gx, gy) in game_map.blocked_map:

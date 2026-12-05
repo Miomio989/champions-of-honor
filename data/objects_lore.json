@@ -109,5 +109,125 @@
     "name": "Granite Boulders",
     "category": "Terrain",
     "lore": "Weathered boulders scattered across the pasture."
+  },
+  "ziggurat": {
+    "name": "Ziggurat of the Sunken Kings",
+    "category": "Ancient Structure",
+    "lore": "A six-tiered step pyramid of weathered grey stone. Its sealed shrine has not opened since the dunes swallowed the old kingdom.",
+    "visit_text": "The sealed shrine hums with a deep, patient silence. Whatever the Sunken Kings buried here is waiting for a braver age (mechanics coming soon)."
+  },
+  "crystal_tower": {
+    "name": "Obelisk of the Dawn Orb",
+    "category": "Arcane Tower",
+    "lore": "A slender white tower crowned with a pulsing rose-crystal orb that can be seen across the whole desert.",
+    "visit_text": "The Dawn Orb pulses as you approach, painting the sands rose and gold (mechanics coming soon)."
+  },
+  "nomad_manor": {
+    "name": "Sandstone Nomad Manor",
+    "category": "Dwelling",
+    "lore": "A two-storey sandstone house with a golden thatched roof, a rare permanent home among the wandering tribes.",
+    "visit_text": "Lanterns glow in the windows, but the nomads have left a bowl of dates by the door (mechanics coming soon)."
+  },
+  "sun_temple": {
+    "name": "Temple of the Sun Fountain",
+    "category": "Shrine",
+    "lore": "A colonnaded sandstone temple around a courtyard fountain topped with a glass orb of captured daylight.",
+    "visit_text": "Cool water sings in the courtyard. You feel at peace beneath the colonnade (mechanics coming soon)."
+  },
+  "oasis": {
+    "name": "Whispering Oasis",
+    "category": "Natural Wonder",
+    "lore": "A turquoise pool ringed by date palms and reeds: life itself in a sea of sand.",
+    "visit_text": "You and your steed drink deeply and rest in the shade of the palms (mechanics coming soon)."
+  },
+  "palm": {
+    "name": "Date Palm",
+    "category": "Vegetation",
+    "lore": "A tall date palm. Its fronds shade caravans from the noon sun.",
+    "visit_text": "A tall date palm. Its fronds shade caravans from the noon sun."
+  },
+  "dune": {
+    "name": "Sand Dune",
+    "category": "Terrain Feature",
+    "lore": "A soft wind-rippled dune of fine pale sand.",
+    "visit_text": "A soft wind-rippled dune of fine pale sand."
+  },
+  "sandrock": {
+    "name": "Sandstone Boulder",
+    "category": "Terrain Feature",
+    "lore": "A wind-polished boulder of pale sandstone.",
+    "visit_text": "A wind-polished boulder of pale sandstone."
+  },
+  "plate_cuirass": {
+    "name": "Plate Cuirass of Resolve",
+    "category": "Artifact",
+    "lore": "A heavy polished steel breastplate with riveted pauldrons.",
+    "visit_text": "You don the Plate Cuirass of Resolve. Defense +2."
+  },
+  "archmage_robe": {
+    "name": "Archmage's Starweave Robe",
+    "category": "Artifact",
+    "lore": "A violet robe woven with starlight thread and a golden star on the chest.",
+    "visit_text": "You wrap yourself in the Archmage's Starweave Robe. Attack +1, Defense +1."
+  },
+  "clover_of_fortune": {
+    "name": "Four-Leaf Clover of Fortune",
+    "category": "Artifact",
+    "lore": "A perfect four-leaf clover that never wilts.",
+    "visit_text": "Luck seems to follow you now. Attack +1, Defense +1 (Luck mechanics coming soon)."
+  },
+  "lion_shield": {
+    "name": "Lion Crest Shield",
+    "category": "Artifact",
+    "lore": "A crimson heater shield bearing a rampant golden lion.",
+    "visit_text": "You raise the Lion Crest Shield. Defense +3."
+  },
+  "creature_dune_brute": {
+    "name": "Dunestalker Brute",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A hulking, dull-witted brute that roams the dunes with a spiked club.",
+    "visit_text": "A hulking, dull-witted brute that roams the dunes with a spiked club. It watches you warily. (Combat is not implemented yet.)"
+  },
+  "creature_sand_squid": {
+    "name": "Sandsquid",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A tentacled, stalk-eyed burrower that walks the sand on eight arms.",
+    "visit_text": "A tentacled, stalk-eyed burrower that walks the sand on eight arms. It watches you warily. (Combat is not implemented yet.)"
+  },
+  "creature_dune_jackal": {
+    "name": "Dune Jackal",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A wiry grey desert jackal, bold when hungry and always hungry.",
+    "visit_text": "A wiry grey desert jackal, bold when hungry and always hungry. It watches you warily. (Combat is not implemented yet.)"
+  },
+  "creature_carrion_vulture": {
+    "name": "Carrion Vulture",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A bald-headed scavenger that circles anything that stops moving.",
+    "visit_text": "A bald-headed scavenger that circles anything that stops moving. It watches you warily. (Combat is not implemented yet.)"
+  },
+  "creature_prism_unicorn": {
+    "name": "Prism Unicorn",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A white unicorn with a rainbow mane and tail, a rare mirage given flesh.",
+    "visit_text": "A white unicorn with a rainbow mane and tail, a rare mirage given flesh. It watches you warily. (Combat is not implemented yet.)"
+  },
+  "creature_emerald_basilisk": {
+    "name": "Emerald Basilisk",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A crested green lizard whose stare is said to turn sand to glass.",
+    "visit_text": "A crested green lizard whose stare is said to turn sand to glass. It watches you warily. (Combat is not implemented yet.)"
+  },
+  "creature_nomad_spearman": {
+    "name": "Nomad Spearman",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A turbaned desert warrior armed with a long spear and a bronze buckler.",
+    "visit_text": "A turbaned desert warrior armed with a long spear and a bronze buckler. It watches you warily. (Combat is not implemented yet.)"
+  },
+  "creature_sand_imp": {
+    "name": "Sand Imp",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A mischievous red imp with bat wings and a golden trident.",
+    "visit_text": "A mischievous red imp with bat wings and a golden trident. It watches you warily. (Combat is not implemented yet.)"
   }
 }

@@ -7,6 +7,7 @@ and floating resource pickup popups.
 """
 import math
 import pygame
+from game.constants import TERRAIN_SAND
 from game.constants import (
     TILE_W, TILE_H, HALF_W, HALF_H,
     TERRAIN_WATER, TERRAIN_GRASS, TERRAIN_ROAD,
@@ -57,6 +58,8 @@ class WorldRenderer:
         surface.set_clip(viewport_rect)
         # Tile seamless world-locked shimmering ocean across the entire viewport!
         wbg = self.assets.terrain.get("water_bg")
+        if getattr(game_map, "theme", "") == "desert":
+            wbg = self.assets.terrain.get("sand_bg")
         if wbg:
             wf_bg = wbg[int(elapsed * 6.5) % len(wbg)]
             bw, bh = wf_bg.get_width(), wf_bg.get_height()
@@ -105,6 +108,8 @@ class WorldRenderer:
                         surface.blit(shores["ne"], (sx, sy))
                     if not game_map.is_water(gx, gy + 1):
                         surface.blit(shores["sw"], (sx, sy))
+                elif t == TERRAIN_SAND:
+                    surface.blit(self.assets.terrain["sand"][game_map.grass_variant[gy][gx] % len(self.assets.terrain["sand"])], (sx, sy))
                 else:
                     surface.blit(grass_tiles[game_map.grass_variant[gy][gx]], (sx, sy))
                     if t == TERRAIN_ROAD:
