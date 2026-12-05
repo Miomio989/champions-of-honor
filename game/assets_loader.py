@@ -51,9 +51,20 @@ class AssetManager:
 
         # 1. Terrain tiles
         tdir = os.path.join(SPRITES_DIR, "terrain")
-        self.terrain["grass"] = [self._load_img(os.path.join(tdir, f"grass_{i}.png")) for i in range(4)]
-        self.terrain["water"] = [self._load_img(os.path.join(tdir, f"water_{i}.png")) for i in range(4)]
-        self.terrain["water_bg"] = [self._load_img(os.path.join(tdir, f"water_bg_{i}.png"), alpha=False) for i in range(4)]
+        def _load_seq(prefix, alpha=True):
+            imgs = []
+            idx = 0
+            while True:
+                fp = os.path.join(tdir, f"{prefix}{idx}.png")
+                if not os.path.exists(fp):
+                    break
+                imgs.append(self._load_img(fp, alpha=alpha))
+                idx += 1
+            return imgs
+
+        self.terrain["grass"] = _load_seq("grass_", alpha=True)
+        self.terrain["water"] = _load_seq("water_", alpha=True)
+        self.terrain["water_bg"] = _load_seq("water_bg_", alpha=False)
         self.terrain["road"] = self._load_img(os.path.join(tdir, "road_overlay.png"))
         self.terrain["shore"] = {
             side: self._load_img(os.path.join(tdir, f"shore_{side}.png"))

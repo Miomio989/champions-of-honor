@@ -311,7 +311,7 @@ def add_curved_leaf_card(name, loc, rot_euler, width, height, col, mat,
 # ---------------------------------------------------------------------------
 def build_oak_tree(col, variant, m):
     rng = random.Random(500 + variant * 73)
-    s = 1.0 if variant == 1 else 0.94
+    s = 0.86 if variant == 1 else 0.80
     lean_x = 0.14 if variant == 1 else -0.16
     lean_y = -0.06 if variant == 1 else 0.12
 

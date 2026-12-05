@@ -1161,9 +1161,9 @@ def generate_isometric_terrain():
         sparkle = np.clip((np.sin(v_y * 9.0 + fa * 10.0 + phase) * np.cos(u_x * 5.0 + fc * 9.0 - phase) - 0.68) * 3.8, 0.0, 1.0) ** 2.0
 
         # Lush HoMM3 / King's Bounty sunlit sapphire-to-turquoise ocean palette
-        r = 24.0 + 30.0 * np.clip(swell * 0.5 + 0.5, 0, 1) + 78.0 * crest + 95.0 * sparkle
-        g = 94.0 + 48.0 * np.clip(swell * 0.5 + 0.5, 0, 1) + 76.0 * crest + 78.0 * sparkle
-        b = 152.0 + 44.0 * np.clip(swell * 0.5 + 0.5, 0, 1) + 52.0 * crest + 50.0 * sparkle
+        r = 24.0 + 24.0 * np.clip(swell * 0.5 + 0.5, 0, 1) + 32.0 * crest + 42.0 * sparkle
+        g = 92.0 + 38.0 * np.clip(swell * 0.5 + 0.5, 0, 1) + 36.0 * crest + 36.0 * sparkle
+        b = 148.0 + 36.0 * np.clip(swell * 0.5 + 0.5, 0, 1) + 28.0 * crest + 24.0 * sparkle
 
         rgb = np.stack([np.clip(r, 0, 255), np.clip(g, 0, 255), np.clip(b, 0, 255)], axis=-1).astype(np.uint8)
         Image.fromarray(rgb, "RGB").save(os.path.join(TERRAIN_DIR, f"water_bg_{fi}.png"), optimize=True)

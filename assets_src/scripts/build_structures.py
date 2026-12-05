@@ -147,7 +147,7 @@ def make_struct_mats():
     )
     m["marble"] = make_textured_mat(
         "Str_Marble", "marble_stone.png",
-        tint=(0.72, 0.74, 0.78, 1.0), roughness=0.42, specular=0.58, scale=(1.6, 1.6, 1.6),
+        tint=(0.56, 0.59, 0.64, 1.0), roughness=0.52, specular=0.45, scale=(1.6, 1.6, 1.6),
         bump_strength=0.14, ao_strength=0.46
     )
     m["cemetery_stone"] = make_textured_mat(
@@ -188,8 +188,8 @@ def make_struct_mats():
     )
     m["fountain_water"] = make_textured_mat(
         "Str_FountainWater", "water_azure.png",
-        tint=(0.05, 0.36, 0.82, 1.0), roughness=0.12, specular=0.95,
-        emission_color=(0.06, 0.38, 0.86), emission_strength=0.30, ao_strength=0.15
+        tint=(0.02, 0.24, 0.78, 1.0), roughness=0.32, specular=0.55,
+        emission_color=(0.04, 0.34, 0.88), emission_strength=0.62, ao_strength=0.10
     )
     m["water_foam"] = make_textured_mat(
         "Str_WaterSpray", None,

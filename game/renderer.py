@@ -58,7 +58,7 @@ class WorldRenderer:
         # Tile seamless world-locked shimmering ocean across the entire viewport!
         wbg = self.assets.terrain.get("water_bg")
         if wbg:
-            wf_bg = wbg[int(elapsed * 2.0) % len(wbg)]
+            wf_bg = wbg[int(elapsed * 6.5) % len(wbg)]
             bw, bh = wf_bg.get_width(), wf_bg.get_height()
             start_x = viewport_rect.x - ((int(cam_x) - viewport_rect.w // 2) % bw) - bw
             start_y = viewport_rect.y - ((int(cam_y) - viewport_rect.h // 2) % bh) - bh
@@ -75,7 +75,7 @@ class WorldRenderer:
         water_tiles = self.assets.terrain["water"]
         road_ov = self.assets.terrain["road"]
         shores = self.assets.terrain["shore"]
-        water_frame = int(elapsed * 2.2) % len(water_tiles)
+        water_frame = int(elapsed * 6.5) % max(1, len(water_tiles))
 
         # ------------------------------------------------------------
         # 1. TERRAIN LAYER (Water + Organic Shorelines + Grass + Roads)
@@ -95,7 +95,7 @@ class WorldRenderer:
 
                 t = game_map.terrain[gy][gx]
                 if t == TERRAIN_WATER:
-                    surface.blit(water_tiles[(water_frame + ((gx + gy) & 1)) % 4], (sx, sy))
+                    surface.blit(water_tiles[(water_frame + ((gx + gy) & 1)) % len(water_tiles)], (sx, sy))
                     # Paint smooth grassy coastal fringe on any edge touching land!
                     if not game_map.is_water(gx - 1, gy):
                         surface.blit(shores["nw"], (sx, sy))
@@ -189,6 +189,23 @@ class WorldRenderer:
                 dx = ox + int(wx) - h_ax
                 dy = oy + int(wy) - h_ay
                 surface.blit(fr, (dx, dy))
+
+        # ------------------------------------------------------------
+        # 5b. SUBTLE CINEMATIC SUNLIT MEADOW POLLEN / FIREFLY MOTES
+        # ------------------------------------------------------------
+        for mi in range(18):
+            phase_m = elapsed * (0.35 + (mi % 5) * 0.08) + mi * 1.9
+            mgx = 6.0 + (mi * 3.7) % 13.5 + math.sin(phase_m) * 0.45
+            mgy = 5.0 + (mi * 5.3) % 12.5 + math.cos(phase_m * 0.85) * 0.45
+            mwx, mwy = grid_to_world(mgx, mgy)
+            msx = ox + int(mwx)
+            msy = oy + int(mwy) - 24 - int(12.0 * math.sin(phase_m * 1.4))
+            if viewport_rect.collidepoint(msx, msy):
+                glow = 0.5 + 0.5 * math.sin(elapsed * 2.6 + mi * 2.1)
+                if glow > 0.35:
+                    col_m = (255, 244, 172) if mi % 3 != 0 else (188, 255, 198)
+                    rad_m = 2 if glow > 0.78 else 1
+                    pygame.draw.circle(surface, col_m, (msx, msy), rad_m)
 
         # ------------------------------------------------------------
         # 6. FLOATING PICKUP POPUPS
