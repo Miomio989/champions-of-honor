@@ -1,0 +1,28 @@
+{
+  "frame_w": 112,
+  "frame_h": 112,
+  "anchor_x": 56,
+  "anchor_y": 83,
+  "directions": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ],
+  "animations": {
+    "idle": {
+      "frames": 6,
+      "fps": 7.0,
+      "sheet": "hero_idle_sheet.png"
+    },
+    "move": {
+      "frames": 8,
+      "fps": 12.0,
+      "sheet": "hero_move_sheet.png"
+    }
+  }
+}
