@@ -1,62 +1,62 @@
 {
   "castle": {
     "file": "castle.png",
-    "w": 460,
-    "h": 336,
+    "w": 472,
+    "h": 344,
     "frames": 1,
-    "anchor_x": 230,
-    "anchor_y": 190
+    "anchor_x": 236,
+    "anchor_y": 200
   },
   "windmill": {
     "file": "windmill_sheet.png",
-    "w": 208,
-    "h": 200,
-    "frames": 4,
-    "fps": 6.0,
-    "anchor_x": 104,
-    "anchor_y": 137
+    "w": 216,
+    "h": 208,
+    "frames": 16,
+    "fps": 14.0,
+    "anchor_x": 108,
+    "anchor_y": 142
   },
   "fountain": {
     "file": "fountain_sheet.png",
-    "w": 184,
-    "h": 160,
-    "frames": 4,
-    "fps": 7.0,
-    "anchor_x": 92,
-    "anchor_y": 104
+    "w": 188,
+    "h": 164,
+    "frames": 16,
+    "fps": 14.0,
+    "anchor_x": 94,
+    "anchor_y": 106
   },
   "cemetery": {
     "file": "cemetery.png",
-    "w": 256,
-    "h": 192,
+    "w": 260,
+    "h": 196,
     "frames": 1,
-    "anchor_x": 128,
-    "anchor_y": 114
+    "anchor_x": 130,
+    "anchor_y": 115
   },
   "gold_mine": {
     "file": "gold_mine.png",
-    "w": 220,
-    "h": 196,
+    "w": 224,
+    "h": 204,
     "frames": 1,
-    "anchor_x": 110,
-    "anchor_y": 129
+    "anchor_x": 112,
+    "anchor_y": 136
   },
   "fairy_ring": {
     "file": "fairy_ring_sheet.png",
-    "w": 176,
-    "h": 136,
-    "frames": 4,
-    "fps": 6.0,
-    "anchor_x": 88,
-    "anchor_y": 82
+    "w": 180,
+    "h": 140,
+    "frames": 16,
+    "fps": 12.0,
+    "anchor_x": 90,
+    "anchor_y": 83
   },
   "magic_well": {
     "file": "magic_well_sheet.png",
-    "w": 128,
-    "h": 156,
-    "frames": 4,
-    "fps": 6.0,
-    "anchor_x": 64,
-    "anchor_y": 106
+    "w": 136,
+    "h": 164,
+    "frames": 16,
+    "fps": 14.0,
+    "anchor_x": 68,
+    "anchor_y": 113
   }
 }

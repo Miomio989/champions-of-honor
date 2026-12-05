@@ -1,8 +1,15 @@
-#!/usr/bin/env python3
 """
-Builds all 3D architectural & magical landmark structures in Blender,
-saves assets_src/models/structures.blend, and pre-renders uniform-lit
-isometric sprites & animated spritesheets into assets/sprites/structures/.
+Complete Structures 3D Redesign & 16-Frame Smooth Animation Pipeline
+for Champions of Honor (v0.02):
+  - Fortress of Valenhold (castle.png)
+  - Post Windmill (windmill_sheet.png — 16 SMOOTH FRAMES!)
+  - Fountain of Youth (fountain_sheet.png — 16 SMOOTH FRAMES!)
+  - Silent Crypts Gothic Cemetery (cemetery.png)
+  - Gold Mine Hoist Watchtower & Ore Chute (gold_mine.png)
+  - Ring of the Fae Enchanted Mushroom Circle (fairy_ring_sheet.png — 16 SMOOTH FRAMES!)
+  - Arcane Shrine / Horned Magic Well (magic_well_sheet.png — 16 SMOOTH FRAMES!)
+
+Archives all source 3D meshes to assets_src/models/structures.blend.
 """
 import os
 import sys
@@ -17,598 +24,807 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_common import (
     clear_scene, setup_uniform_lighting, create_shadow_catcher,
-    setup_iso_camera, make_textured_mat, set_smooth, save_blend,
-    SPRITES_DIR
+    setup_iso_camera, make_textured_mat, set_smooth, add_bevel, add_subsurf,
+    save_blend, postprocess_sprite, SPRITES_DIR
 )
 
 STRUCT_DIR = os.path.join(SPRITES_DIR, "structures")
 os.makedirs(STRUCT_DIR, exist_ok=True)
 
 
-def link_to_col(obj, col):
+def link_to(obj, col, parent=None):
     for c in list(obj.users_collection):
         c.objects.unlink(obj)
     col.objects.link(obj)
+    if parent is not None:
+        obj.parent = parent
+    return obj
 
 
-def make_mats():
+def add_prim(kind, name, loc, scale, col, mat, parent=None, rot=(0, 0, 0),
+             smooth=True, bevel=0.0, subsurf=0, **kwargs):
+    if kind == 'cube':
+        bpy.ops.mesh.primitive_cube_add(location=loc)
+    elif kind == 'cyl':
+        bpy.ops.mesh.primitive_cylinder_add(location=loc, vertices=kwargs.get('verts', 20))
+    elif kind == 'cone':
+        bpy.ops.mesh.primitive_cone_add(location=loc, vertices=kwargs.get('verts', 20),
+                                        radius1=kwargs.get('r1', 1.0), radius2=kwargs.get('r2', 0.0),
+                                        depth=kwargs.get('depth', 2.0))
+    elif kind == 'sphere':
+        bpy.ops.mesh.primitive_uv_sphere_add(location=loc, segments=kwargs.get('seg', 20),
+                                             ring_count=kwargs.get('rings', 14))
+    elif kind == 'ico':
+        bpy.ops.mesh.primitive_ico_sphere_add(location=loc, subdivisions=kwargs.get('sub', 2))
+    elif kind == 'torus':
+        bpy.ops.mesh.primitive_torus_add(location=loc,
+                                         major_radius=kwargs.get('maj', 1.0),
+                                         minor_radius=kwargs.get('min', 0.12),
+                                         major_segments=kwargs.get('mseg', 28),
+                                         minor_segments=kwargs.get('nseg', 10))
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.scale = scale
+    obj.rotation_euler = rot
+    if mat:
+        obj.data.materials.append(mat)
+    set_smooth(obj, smooth)
+    if bevel > 0.0:
+        add_bevel(obj, width=bevel, segments=2)
+    if subsurf > 0:
+        add_subsurf(obj, subsurf)
+    return link_to(obj, col, parent)
+
+
+def add_pitched_roof(name, loc, sx, sy, sz, col, mat, parent=None, rot_z=0.0):
+    """Build a crisp triangular-prism pitched medieval roof."""
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    obj = bpy.data.objects.new(name, mesh)
+    link_to(obj, col, parent)
+    bm = bmesh.new()
+    v0 = bm.verts.new((-sx, -sy, 0))
+    v1 = bm.verts.new(( sx, -sy, 0))
+    v2 = bm.verts.new(( sx,  sy, 0))
+    v3 = bm.verts.new((-sx,  sy, 0))
+    v4 = bm.verts.new((-sx, 0, sz))
+    v5 = bm.verts.new(( sx, 0, sz))
+    bm.faces.new((v0, v1, v5, v4))
+    bm.faces.new((v2, v3, v4, v5))
+    bm.faces.new((v3, v0, v4))
+    bm.faces.new((v1, v2, v5))
+    bm.faces.new((v0, v3, v2, v1))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj.location = loc
+    obj.rotation_euler = Euler((0, 0, rot_z))
+    obj.data.materials.append(mat)
+    set_smooth(obj, False)
+    return obj
+
+
+def make_struct_mats():
     m = {}
-    m["stone"] = make_textured_mat("Str_Stone", "castle_stone.png", (0.98, 0.94, 0.88, 1.0), roughness=0.80, scale=(0.8, 0.8, 0.8), bump_strength=0.25)
-    m["stone_dark"] = make_textured_mat("Str_StoneDark", "castle_stone.png", (0.64, 0.62, 0.60, 1.0), roughness=0.84, scale=(1.0, 1.0, 1.0), bump_strength=0.28)
-    m["marble"] = make_textured_mat("Str_Marble", "marble_stone.png", (0.94, 0.96, 1.0, 1.0), roughness=0.45, scale=(1.1, 1.1, 1.1), bump_strength=0.14)
-    m["thatch"] = make_textured_mat("Str_Thatch", "thatch_roof.png", (1.0, 0.92, 0.78, 1.0), roughness=0.85, scale=(1.0, 1.0, 1.0), bump_strength=0.26)
-    m["wood"] = make_textured_mat("Str_Wood", "wood_planks.png", (0.95, 0.84, 0.70, 1.0), roughness=0.76, scale=(1.2, 1.2, 1.2), bump_strength=0.22)
-    m["wood_dark"] = make_textured_mat("Str_WoodDark", "wood_planks.png", (0.55, 0.42, 0.30, 1.0), roughness=0.80, scale=(1.4, 1.4, 1.4), bump_strength=0.22)
-    m["iron"] = make_textured_mat("Str_Iron", None, (0.12, 0.13, 0.16, 1.0), roughness=0.38, metallic=0.85)
-    m["gold"] = make_textured_mat("Str_Gold", "gold_metal.png", (1.0, 0.90, 0.42, 1.0), roughness=0.24, metallic=0.90, scale=(2.5, 2.5, 2.5))
-    m["cobble"] = make_textured_mat("Str_Cobble", "cobblestone.png", (0.92, 0.90, 0.94, 1.0), roughness=0.88, scale=(1.0, 1.0, 1.0), bump_strength=0.18)
-    m["grass"] = make_textured_mat("Str_Grass", "grass_meadow.png", (0.92, 0.98, 0.86, 1.0), roughness=0.92, scale=(0.8, 0.8, 0.8), bump_strength=0.12)
-    m["rock"] = make_textured_mat("Str_Rock", "mountain_rock.png", (0.85, 0.88, 0.92, 1.0), roughness=0.85, scale=(1.2, 1.2, 1.2), bump_strength=0.30)
-    m["sail_cloth"] = make_textured_mat("Str_SailCloth", None, (0.98, 0.94, 0.82, 1.0), roughness=0.72, emission_color=(0.35, 0.32, 0.25), emission_strength=0.25)
-    m["window_glow"] = make_textured_mat("Str_WinGlow", None, (1.0, 0.80, 0.35, 1.0), roughness=0.2, emission_color=(1.0, 0.72, 0.25), emission_strength=2.2)
-    m["water_glow"] = make_textured_mat("Str_WaterGlow", "water_azure.png", (0.55, 0.88, 1.0, 1.0), roughness=0.12, metallic=0.1, scale=(1.8, 1.8, 1.8), emission_color=(0.18, 0.58, 0.95), emission_strength=0.65)
-    m["spray"] = make_textured_mat("Str_Spray", None, (0.88, 0.96, 1.0, 1.0), roughness=0.18, emission_color=(0.68, 0.90, 1.0), emission_strength=1.1)
-    m["mush_magenta"] = make_textured_mat("Str_MushMag", None, (0.88, 0.16, 0.82, 1.0), roughness=0.40, emission_color=(0.68, 0.10, 0.62), emission_strength=0.45)
-    m["mush_cyan"] = make_textured_mat("Str_MushCyan", None, (0.14, 0.68, 1.0, 1.0), roughness=0.36, emission_color=(0.10, 0.56, 0.95), emission_strength=0.55)
-    m["mush_orange"] = make_textured_mat("Str_MushOrg", None, (1.0, 0.42, 0.08, 1.0), roughness=0.42, emission_color=(0.85, 0.28, 0.04), emission_strength=0.45)
-    m["mush_gold"] = make_textured_mat("Str_MushGold", None, (1.0, 0.78, 0.16, 1.0), roughness=0.42, emission_color=(0.82, 0.56, 0.08), emission_strength=0.40)
-    m["mush_stem"] = make_textured_mat("Str_MushStem", None, (0.94, 0.88, 0.76, 1.0), roughness=0.68)
-    m["fairy_glow"] = make_textured_mat("Str_FairyGlow", None, (0.20, 0.98, 0.56, 1.0), roughness=0.15, emission_color=(0.18, 0.95, 0.52), emission_strength=1.9)
-    m["emerald_orb"] = make_textured_mat("Str_EmeraldOrb", None, (0.18, 0.95, 0.42, 1.0), roughness=0.10, metallic=0.1, emission_color=(0.15, 0.95, 0.40), emission_strength=2.8)
-    m["brick_red"] = make_textured_mat("Str_BrickRed", "castle_stone.png", (0.76, 0.42, 0.38, 1.0), roughness=0.78, scale=(2.0, 2.0, 2.0), bump_strength=0.22)
-    m["royal_blue"] = make_textured_mat("Str_RoyalBlue", "royal_blue_cloth.png", (0.95, 0.98, 1.0, 1.0), roughness=0.62, scale=(2.0, 2.0, 2.0))
+    m["castle_stone"] = make_textured_mat(
+        "Str_CastleStone", "castle_stone.png",
+        tint=(0.98, 0.94, 0.88, 1.0), roughness=0.80, scale=(1.1, 1.1, 1.1),
+        bump_strength=0.35, ao_strength=0.52
+    )
+    m["castle_trim"] = make_textured_mat(
+        "Str_CastleTrim", "castle_stone.png",
+        tint=(0.76, 0.72, 0.68, 1.0), roughness=0.78, scale=(1.4, 1.4, 1.4),
+        bump_strength=0.32, ao_strength=0.56
+    )
+    m["thatch"] = make_textured_mat(
+        "Str_ThatchShingle", "thatch_roof.png",
+        tint=(1.02, 0.94, 0.84, 1.0), roughness=0.84, scale=(1.5, 1.5, 1.5),
+        bump_strength=0.36, ao_strength=0.48
+    )
+    m["slate_roof"] = make_textured_mat(
+        "Str_SlateRoof", "roof_slate_tiles.png",
+        tint=(0.96, 0.98, 1.08, 1.0), roughness=0.68, scale=(1.6, 1.6, 1.6),
+        bump_strength=0.30, ao_strength=0.46
+    )
+    m["wood"] = make_textured_mat(
+        "Str_WoodPlanks", "wood_planks.png",
+        tint=(0.94, 0.86, 0.78, 1.0), roughness=0.76, scale=(1.5, 1.5, 1.5),
+        bump_strength=0.34, ao_strength=0.52
+    )
+    m["dark_wood"] = make_textured_mat(
+        "Str_DarkTimber", "wood_planks.png",
+        tint=(0.56, 0.44, 0.36, 1.0), roughness=0.80, scale=(1.8, 1.8, 1.8),
+        bump_strength=0.36, ao_strength=0.56
+    )
+    m["cobble"] = make_textured_mat(
+        "Str_CourtyardCobble", "cobblestone.png",
+        tint=(0.92, 0.90, 0.88, 1.0), roughness=0.84, scale=(1.2, 1.2, 1.2),
+        bump_strength=0.30, ao_strength=0.45
+    )
+    m["sail"] = make_textured_mat(
+        "Str_SailCanvas", "sail_canvas.png",
+        tint=(1.04, 1.00, 0.92, 1.0), roughness=0.72, scale=(1.6, 1.6, 1.6),
+        bump_strength=0.14, ao_strength=0.30
+    )
+    m["marble"] = make_textured_mat(
+        "Str_Marble", "marble_stone.png",
+        tint=(0.72, 0.74, 0.78, 1.0), roughness=0.42, specular=0.58, scale=(1.6, 1.6, 1.6),
+        bump_strength=0.14, ao_strength=0.46
+    )
+    m["cemetery_stone"] = make_textured_mat(
+        "Str_CemeteryStone", "cemetery_stone.png",
+        tint=(0.94, 0.96, 1.02, 1.0), roughness=0.84, scale=(1.5, 1.5, 1.5),
+        bump_strength=0.42, ao_strength=0.60
+    )
+    m["wrought_iron"] = make_textured_mat(
+        "Str_WroughtIron", "dark_iron_armor.png",
+        tint=(0.32, 0.34, 0.40, 1.0), roughness=0.42, metallic=0.88, scale=(2.0, 2.0, 2.0),
+        bump_strength=0.18, ao_strength=0.48
+    )
+    m["gold"] = make_textured_mat(
+        "Str_GoldOre", "gold_metal.png",
+        tint=(1.08, 0.98, 0.72, 1.0), roughness=0.22, metallic=0.92, specular=0.80,
+        scale=(2.0, 2.0, 2.0), bump_strength=0.24, ao_strength=0.32,
+        emission_color=(1.0, 0.76, 0.18), emission_strength=0.28
+    )
+    m["bronze"] = make_textured_mat(
+        "Str_Bronze", "bronze_filigree.png",
+        tint=(0.96, 0.84, 0.68, 1.0), roughness=0.32, metallic=0.88, scale=(2.2, 2.2, 2.2),
+        bump_strength=0.20, ao_strength=0.48
+    )
+    m["rock"] = make_textured_mat(
+        "Str_MineRock", "mountain_rock.png",
+        tint=(0.86, 0.86, 0.92, 1.0), roughness=0.84, scale=(1.6, 1.6, 1.6),
+        bump_strength=0.42, ao_strength=0.58
+    )
+    m["royal_blue"] = make_textured_mat(
+        "Str_RoyalBanner", "royal_blue_cloth.png",
+        tint=(1.08, 1.08, 1.18, 1.0), roughness=0.62, scale=(2.0, 2.0, 2.0),
+        bump_strength=0.14, ao_strength=0.36
+    )
+    m["window_glow"] = make_textured_mat(
+        "Str_WarmGlow", None,
+        tint=(1.0, 0.82, 0.38, 1.0), roughness=0.2,
+        emission_color=(1.0, 0.74, 0.25), emission_strength=3.8, ao_strength=0.0
+    )
+    m["fountain_water"] = make_textured_mat(
+        "Str_FountainWater", "water_azure.png",
+        tint=(0.05, 0.36, 0.82, 1.0), roughness=0.12, specular=0.95,
+        emission_color=(0.06, 0.38, 0.86), emission_strength=0.30, ao_strength=0.15
+    )
+    m["water_foam"] = make_textured_mat(
+        "Str_WaterSpray", None,
+        tint=(0.86, 0.98, 1.0, 1.0), roughness=0.15,
+        emission_color=(0.45, 0.88, 1.0), emission_strength=0.65, ao_strength=0.0
+    )
+    m["arcane_emerald"] = make_textured_mat(
+        "Str_ArcaneEmerald", None,
+        tint=(0.04, 0.76, 0.28, 1.0), roughness=0.12, metallic=0.15,
+        emission_color=(0.08, 0.88, 0.34), emission_strength=1.45, ao_strength=0.15
+    )
+    m["arcane_blue"] = make_textured_mat(
+        "Str_ArcaneBlue", None,
+        tint=(0.08, 0.38, 0.92, 1.0), roughness=0.12,
+        emission_color=(0.10, 0.45, 0.95), emission_strength=1.15, ao_strength=0.10
+    )
+    m["fae_glow"] = make_textured_mat(
+        "Str_FaeGlow", None,
+        tint=(0.18, 0.88, 0.26, 1.0), roughness=0.35,
+        emission_color=(0.28, 0.95, 0.32), emission_strength=1.45, ao_strength=0.0
+    )
+    m["fae_spark"] = make_textured_mat(
+        "Str_FaeSpark", None,
+        tint=(1.0, 0.94, 0.48, 1.0), roughness=0.1,
+        emission_color=(1.0, 0.88, 0.36), emission_strength=6.0, ao_strength=0.0
+    )
+    m["moss"] = make_textured_mat(
+        "Str_Moss", "grass_meadow.png",
+        tint=(0.94, 1.04, 0.90, 1.0), roughness=0.88, scale=(2.0, 2.0, 2.0),
+        bump_strength=0.28, ao_strength=0.42
+    )
+    # Storybook Fairy-Ring Toadstool Cap Materials!
+    m["mush_stem"] = make_textured_mat("Mush_Stem", "marble_stone.png", tint=(0.94, 0.88, 0.76, 1.0), roughness=0.72, ao_strength=0.45)
+    m["mush_magenta"] = make_textured_mat("Mush_Magenta", None, tint=(0.76, 0.06, 0.58, 1.0), roughness=0.32,
+                                          emission_color=(0.60, 0.04, 0.52), emission_strength=0.08, ao_strength=0.30)
+    m["mush_blue"] = make_textured_mat("Mush_Blue", None, tint=(0.06, 0.32, 0.88, 1.0), roughness=0.30,
+                                       emission_color=(0.06, 0.32, 0.92), emission_strength=0.10, ao_strength=0.30)
+    m["mush_orange"] = make_textured_mat("Mush_Orange", None, tint=(0.88, 0.24, 0.04, 1.0), roughness=0.34,
+                                         emission_color=(0.82, 0.22, 0.02), emission_strength=0.08, ao_strength=0.30)
+    m["mush_violet"] = make_textured_mat("Mush_Violet", None, tint=(0.40, 0.08, 0.78, 1.0), roughness=0.32,
+                                         emission_color=(0.35, 0.06, 0.78), emission_strength=0.08, ao_strength=0.30)
+    m["mush_gold"] = make_textured_mat("Mush_Gold", None, tint=(0.88, 0.52, 0.05, 1.0), roughness=0.34,
+                                       emission_color=(0.82, 0.48, 0.04), emission_strength=0.06, ao_strength=0.30)
+    m["mush_spot"] = make_textured_mat("Mush_Spot", None, tint=(0.98, 0.96, 0.88, 1.0), roughness=0.4,
+                                       emission_color=(0.96, 0.92, 0.80), emission_strength=0.5, ao_strength=0.0)
     return m
 
 
-def add_box(col, name, loc, size, rot=(0, 0, 0), mat=None, smooth=False):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
-    o = bpy.context.active_object
-    o.name = name
-    o.scale = size
-    o.rotation_euler = Euler(rot, 'XYZ')
-    if mat:
-        o.data.materials.append(mat)
-    set_smooth(o, smooth)
-    link_to_col(o, col)
-    return o
-
-
-def add_cyl(col, name, loc, r, h, verts=18, rot=(0, 0, 0), mat=None, smooth=True):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=loc)
-    o = bpy.context.active_object
-    o.name = name
-    o.rotation_euler = Euler(rot, 'XYZ')
-    if mat:
-        o.data.materials.append(mat)
-    set_smooth(o, smooth)
-    link_to_col(o, col)
-    return o
-
-
-def add_cone(col, name, loc, r1, r2, h, verts=18, rot=(0, 0, 0), mat=None, smooth=True):
-    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=h, location=loc)
-    o = bpy.context.active_object
-    o.name = name
-    o.rotation_euler = Euler(rot, 'XYZ')
-    if mat:
-        o.data.materials.append(mat)
-    set_smooth(o, smooth)
-    link_to_col(o, col)
-    return o
-
-
-def add_sphere(col, name, loc, scale, mat=None, seg=16, rings=12):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, radius=1.0, location=loc)
-    o = bpy.context.active_object
-    o.name = name
-    o.scale = scale
-    if mat:
-        o.data.materials.append(mat)
-    set_smooth(o, True)
-    link_to_col(o, col)
-    return o
-
-
-def add_pitched_roof(col, name, loc, length_x, width_y, height_z, rot_z=0.0, mat=None):
-    """Create a classic gable/pitched medieval roof prism centered at base loc."""
-    bm = bmesh.new()
-    hx, hy = length_x * 0.5, width_y * 0.5
-    v0 = bm.verts.new((-hx, -hy, 0))
-    v1 = bm.verts.new((hx, -hy, 0))
-    v2 = bm.verts.new((hx, hy, 0))
-    v3 = bm.verts.new((-hx, hy, 0))
-    r0 = bm.verts.new((-hx * 0.92, 0, height_z))
-    r1 = bm.verts.new((hx * 0.92, 0, height_z))
-    bm.faces.new((v0, v1, r1, r0))
-    bm.faces.new((v2, v3, r0, r1))
-    bm.faces.new((v3, v0, r0))
-    bm.faces.new((v1, v2, r1))
-    bm.faces.new((v0, v3, v2, v1))
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh)
-    bm.free()
-    o = bpy.data.objects.new(name, mesh)
-    o.location = Vector(loc)
-    o.rotation_euler = Euler((0, 0, rot_z), 'XYZ')
-    if mat:
-        o.data.materials.append(mat)
-    col.objects.link(o)
-    return o
-
-
-# ============================================================
-# 1. VALENHOLD FORTRESS / CASTLE (5x5 tile footprint)
-# ============================================================
+# ---------------------------------------------------------------------------
+# 1. FORTRESS OF VALENHOLD (GRAND MEDIEVAL FANTASY CITADEL!)
+# ---------------------------------------------------------------------------
 def build_castle(col, m):
-    # Inner courtyard ground pad
-    add_box(col, "Castle_Courtyard", (0, 0, 0.03), (4.4, 4.4, 0.06), mat=m["grass"])
-    add_box(col, "Castle_Path", (1.2, 0.0, 0.055), (2.2, 1.0, 0.04), mat=m["cobble"])
+    # Paved stone courtyard foundation plinth
+    add_prim('cube', "Castle_Yard", (0, 0, 0.05), (2.25, 2.25, 0.06), col, m["cobble"], smooth=False)
 
-    # Outer Fortress Walls (spanning [-2.18, +2.18] -> 5x5 tile footprint!)
-    W = 2.18
-    wall_h = 0.85
-    wall_t = 0.34
-    # NW wall (x = -W)
-    add_box(col, "Wall_NW", (-W, 0, wall_h * 0.5), (wall_t, W * 2, wall_h), mat=m["stone"])
-    add_box(col, "Walk_NW", (-W + 0.14, 0, wall_h - 0.12), (0.28, W * 2 - 0.4, 0.08), mat=m["wood_dark"])
-    # NE wall (y = +W)
-    add_box(col, "Wall_NE", (0, W, wall_h * 0.5), (W * 2, wall_t, wall_h), mat=m["stone"])
-    add_box(col, "Walk_NE", (0, W - 0.14, wall_h - 0.12), (W * 2 - 0.4, 0.28, 0.08), mat=m["wood_dark"])
-    # SW wall (y = -W)
-    add_box(col, "Wall_SW", (0, -W, wall_h * 0.5), (W * 2, wall_t, wall_h), mat=m["stone"])
-    add_box(col, "Walk_SW", (0, -W + 0.14, wall_h - 0.12), (W * 2 - 0.4, 0.28, 0.08), mat=m["wood_dark"])
-    # SE wall (x = +W) — split around grand wooden gatehouse!
-    add_box(col, "Wall_SE_L", (W, 1.38, wall_h * 0.5), (wall_t, 1.60, wall_h), mat=m["stone"])
-    add_box(col, "Wall_SE_R", (W, -1.38, wall_h * 0.5), (wall_t, 1.60, wall_h), mat=m["stone"])
-    add_box(col, "Gate_Header", (W, 0.0, 0.82), (0.44, 1.36, 0.34), mat=m["stone"])
-    add_box(col, "Gate_Door_L", (W - 0.02, 0.28, 0.34), (0.14, 0.54, 0.66), mat=m["wood_dark"])
-    add_box(col, "Gate_Door_R", (W - 0.02, -0.28, 0.34), (0.14, 0.54, 0.66), mat=m["wood_dark"])
-    add_box(col, "Gate_Arch_L", (W + 0.08, 0.64, 0.45), (0.42, 0.20, 0.90), mat=m["stone_dark"])
-    add_box(col, "Gate_Arch_R", (W + 0.08, -0.64, 0.45), (0.42, 0.20, 0.90), mat=m["stone_dark"])
+    # Four battered fortress curtain walls with dark timber parapets & crenellated merlons
+    wall_len = 2.02
+    wall_h = 0.72
+    wall_t = 0.22
+    # Back NW (-X), Back NE (+Y), Front SW (-Y), Front SE (+X with gatehouse opening!)
+    wall_specs = [
+        ("Wall_NW", (-wall_len, 0, wall_h * 0.5), (wall_t, wall_len, wall_h * 0.5)),
+        ("Wall_NE", (0, wall_len, wall_h * 0.5), (wall_len, wall_t, wall_h * 0.5)),
+        ("Wall_SW", (0, -wall_len, wall_h * 0.5), (wall_len, wall_t, wall_h * 0.5)),
+        # SE front wall split left & right around monumental gatehouse!
+        ("Wall_SE_L", (wall_len, -1.26, wall_h * 0.5), (wall_t, 0.74, wall_h * 0.5)),
+        ("Wall_SE_R", (wall_len,  1.26, wall_h * 0.5), (wall_t, 0.74, wall_h * 0.5)),
+    ]
+    for wname, wloc, wsc in wall_specs:
+        add_prim('cube', wname, wloc, wsc, col, m["castle_stone"], smooth=False, bevel=0.03)
+        # Sloped stone batter plinth at base of outer wall
+        add_prim('cube', wname + "_Plinth", (wloc[0], wloc[1], 0.12),
+                 (wsc[0] + 0.08, wsc[1] + 0.08, 0.14), col, m["castle_trim"], smooth=False, bevel=0.02)
+        # Dark timber parapet catwalk along top of wall
+        add_prim('cube', wname + "_Walk", (wloc[0], wloc[1], wall_h + 0.03),
+                 (wsc[0] + 0.03, wsc[1] + 0.03, 0.04), col, m["dark_wood"], smooth=False)
 
-    # Crenellations / Merlons along all 4 outer wall tops
-    for i in range(-6, 7):
-        pos = i * 0.32
-        add_box(col, f"M_NW_{i}", (-W - 0.08, pos, wall_h + 0.09), (0.14, 0.16, 0.18), mat=m["stone"])
-        add_box(col, f"M_NE_{i}", (pos, W + 0.08, wall_h + 0.09), (0.16, 0.14, 0.18), mat=m["stone"])
-        add_box(col, f"M_SW_{i}", (pos, -W - 0.08, wall_h + 0.09), (0.16, 0.14, 0.18), mat=m["stone"])
+    # Crenellated stone merlons lining every curtain wall
+    for i in range(-4, 5):
+        pos = i * 0.42
+        add_prim('cube', f"Merlon_NW_{i}", (-wall_len - 0.14, pos, wall_h + 0.14), (0.09, 0.12, 0.11), col, m["castle_stone"], smooth=False)
+        add_prim('cube', f"Merlon_NE_{i}", (pos, wall_len + 0.14, wall_h + 0.14), (0.12, 0.09, 0.11), col, m["castle_stone"], smooth=False)
+        add_prim('cube', f"Merlon_SW_{i}", (pos, -wall_len - 0.14, wall_h + 0.14), (0.12, 0.09, 0.11), col, m["castle_stone"], smooth=False)
         if abs(pos) > 0.65:
-            add_box(col, f"M_SE_{i}", (W + 0.08, pos, wall_h + 0.09), (0.14, 0.16, 0.18), mat=m["stone"])
+            add_prim('cube', f"Merlon_SE_{i}", (wall_len + 0.14, pos, wall_h + 0.14), (0.09, 0.12, 0.11), col, m["castle_stone"], smooth=False)
 
-    # 4 Cylindrical Corner Towers with flared battlements
-    for idx, (tx, ty) in enumerate([(-W, -W), (W, -W), (-W, W), (W, W)]):
-        add_cyl(col, f"Tower_{idx}", (tx, ty, 0.72), r=0.34, h=1.44, verts=20, mat=m["stone"])
-        add_cone(col, f"TowerFlare_{idx}", (tx, ty, 1.38), r1=0.34, r2=0.41, h=0.20, verts=20, mat=m["stone_dark"])
-        add_cyl(col, f"TowerTop_{idx}", (tx, ty, 1.46), r=0.36, h=0.06, verts=20, mat=m["wood_dark"])
-        for k in range(8):
-            a = k * (2 * math.pi / 8.0)
-            add_box(col, f"TMerlon_{idx}_{k}", (tx + 0.36 * math.cos(a), ty + 0.36 * math.sin(a), 1.56), (0.11, 0.11, 0.16), rot=(0, 0, a), mat=m["stone"])
+    # Monumental Fortified SE Front Gatehouse with Raised Iron Portcullis & Glowing Wall-Torches!
+    add_prim('cube', "Gate_Lintel", (wall_len + 0.04, 0, wall_h + 0.08), (0.28, 0.62, 0.24), col, m["castle_trim"], smooth=False, bevel=0.03)
+    add_prim('cube', "Gate_ArchWood", (wall_len + 0.02, 0, 0.34), (0.16, 0.48, 0.34), col, m["dark_wood"], smooth=False)
+    for bar_i in range(-3, 4):
+        add_prim('cyl', f"Portcullis_{bar_i}", (wall_len + 0.20, bar_i * 0.12, 0.44), (0.016, 0.016, 0.22), col, m["wrought_iron"])
+    for gy in (-0.54, 0.54):
+        add_prim('cube', f"Gate_Buttress_{gy}", (wall_len + 0.18, gy, 0.44), (0.14, 0.14, 0.44), col, m["castle_trim"], smooth=False, bevel=0.02)
+        add_prim('sphere', f"Gate_Torch_{gy}", (wall_len + 0.34, gy, 0.66), (0.06, 0.06, 0.09), col, m["window_glow"])
 
-    # Inner Keep: Circular Citadel Tower (NW-center, matching champions.jpg!)
-    add_cyl(col, "Keep_Round", (-0.85, 0.55, 0.65), r=0.58, h=1.30, verts=24, mat=m["stone"])
-    add_cone(col, "Keep_Roof", (-0.85, 0.55, 1.56), r1=0.68, r2=0.06, h=0.62, verts=24, mat=m["thatch"])
+    # Four Tall Battered Corner Watchtowers with Timber Hoardings & Flag-Topped Parapets!
+    for ti, (tx, ty) in enumerate([(-2.06, 2.06), (2.06, 2.06), (-2.06, -2.06), (2.06, -2.06)]):
+        th = 1.48 if (tx < 0 and ty > 0) else 1.24
+        add_prim('cone', f"Tower_Base_{ti}", (tx, ty, 0.22), (0.44, 0.44, 0.24), col, m["castle_trim"], r1=1.0, r2=0.82, depth=2.0, verts=16)
+        add_prim('cyl', f"Tower_Body_{ti}", (tx, ty, th * 0.5 + 0.10), (0.36, 0.36, th * 0.5), col, m["castle_stone"], verts=16)
+        add_prim('cyl', f"Tower_Corbel_{ti}", (tx, ty, th + 0.10), (0.43, 0.43, 0.12), col, m["castle_trim"], verts=16)
+        add_prim('cyl', f"Tower_TopDark_{ti}", (tx, ty, th + 0.22), (0.34, 0.34, 0.03), col, m["dark_wood"], verts=16)
+        # 8 crenelations around tower crown
+        for ci in range(8):
+            ca = (ci / 8.0) * math.tau
+            add_prim('cube', f"Tower_Merl_{ti}_{ci}", (tx + math.cos(ca) * 0.39, ty + math.sin(ca) * 0.39, th + 0.26),
+                     (0.08, 0.08, 0.09), col, m["castle_stone"], rot=(0, 0, ca), smooth=False)
+        # Tallest northern tower flies the fluttering Royal Blue Fortress Banner!
+        if ti == 0:
+            add_prim('cyl', "Castle_FlagPole", (tx, ty, th + 0.62), (0.025, 0.025, 0.44), col, m["bronze"])
+            add_prim('cube', "Castle_Banner", (tx + 0.24, ty, th + 0.88), (0.26, 0.02, 0.15), col, m["royal_blue"], smooth=True, subsurf=1)
 
-    # Long Great Hall Barracks along NE interior wall
-    add_box(col, "Hall_NE", (-0.15, 1.42, 0.42), (2.45, 0.92, 0.84), mat=m["stone"])
-    add_pitched_roof(col, "Hall_NE_Roof", (-0.15, 1.42, 0.82), 2.58, 1.06, 0.54, rot_z=0.0, mat=m["thatch"])
-    for wx in [-0.9, -0.3, 0.3, 0.8]:
-        add_box(col, f"Win_NE_{wx}", (wx, 0.95, 0.42), (0.16, 0.06, 0.22), mat=m["window_glow"])
+    # RICH INTERIOR CITADEL BUILDINGS (closely echoing champions.jpg courtyard composition!)
+    # A. Grand Round Citadel Keep (North-West inner courtyard)
+    add_prim('cyl', "Keep_Main", (-0.75, 0.55, 0.72), (0.58, 0.58, 0.72), col, m["castle_stone"], verts=20)
+    add_prim('cone', "Keep_Roof", (-0.75, 0.55, 1.72), (0.68, 0.68, 0.38), col, m["thatch"], r1=1.0, r2=0.06, depth=2.0, verts=20)
+    add_prim('sphere', "Keep_Finial", (-0.75, 0.55, 2.12), (0.07, 0.07, 0.09), col, m["gold"])
 
-    # Manor Building along NW-SW interior wing
-    add_box(col, "Hall_NW", (-1.35, -0.55, 0.38), (0.95, 1.85, 0.76), mat=m["stone"])
-    add_pitched_roof(col, "Hall_NW_Roof", (-1.35, -0.55, 0.74), 1.98, 1.08, 0.50, rot_z=math.radians(90), mat=m["thatch"])
-    for wy in [-1.05, -0.45]:
-        add_box(col, f"Win_NW_{wy}", (-0.87, wy, 0.38), (0.06, 0.16, 0.22), mat=m["window_glow"])
-
-    # Manor House in East corner (SE-NE corner)
-    add_box(col, "Hall_E", (1.28, 1.25, 0.40), (1.05, 0.95, 0.80), mat=m["stone"])
-    add_pitched_roof(col, "Hall_E_Roof", (1.28, 1.25, 0.78), 1.18, 1.08, 0.52, rot_z=0.0, mat=m["thatch"])
-    add_box(col, "Win_E1", (1.28, 0.77, 0.42), (0.18, 0.06, 0.24), mat=m["window_glow"])
-
-    # Inner Round Watch Tower + Chapel (center-SW courtyard, just like champions.jpg!)
-    add_cyl(col, "InnerTower", (0.45, -0.25, 0.58), r=0.40, h=1.16, verts=20, mat=m["stone"])
-    add_cone(col, "InnerTowerRoof", (0.45, -0.25, 1.40), r1=0.48, r2=0.05, h=0.52, verts=20, mat=m["thatch"])
-    add_box(col, "InnerAnnex", (0.08, -0.65, 0.32), (0.72, 0.62, 0.64), mat=m["stone"])
-    add_pitched_roof(col, "InnerAnnexRoof", (0.08, -0.65, 0.62), 0.82, 0.72, 0.38, rot_z=math.radians(90), mat=m["thatch"])
-
-    # SW interior cottage
-    add_box(col, "Cottage_SW", (0.65, -1.42, 0.34), (0.95, 0.78, 0.68), mat=m["stone"])
-    add_pitched_roof(col, "Cottage_SW_Roof", (0.65, -1.42, 0.66), 1.06, 0.88, 0.42, rot_z=0.0, mat=m["thatch"])
-
-    # Small royal blue banner flying atop the inner keep
-    add_cyl(col, "KeepFlagPole", (-0.85, 0.55, 2.02), r=0.025, h=0.55, verts=8, mat=m["wood_dark"])
-    add_box(col, "KeepFlag", (-0.85, 0.32, 2.18), (0.03, 0.44, 0.22), mat=m["royal_blue"])
-
-
-# ============================================================
-# 2. MEDIEVAL POST WINDMILL (Animated Sails!)
-# ============================================================
-def build_windmill(col, m):
-    # Timber trestle support base
-    add_box(col, "WM_BasePost", (0, 0, 0.32), (0.34, 0.34, 0.64), mat=m["wood_dark"])
-    for a in [0, 90, 180, 270]:
-        rad = math.radians(a)
-        add_box(col, f"WM_Strut_{a}", (0.28 * math.cos(rad), 0.28 * math.sin(rad), 0.22), (0.58, 0.10, 0.10),
-                rot=(0, math.radians(-42), rad), mat=m["wood_dark"])
-        add_box(col, f"WM_Foot_{a}", (0.42 * math.cos(rad), 0.42 * math.sin(rad), 0.05), (0.38, 0.14, 0.10),
-                rot=(0, 0, rad), mat=m["wood_dark"])
-
-    # Main wooden mill house perched on post
-    add_box(col, "WM_Body", (0, 0, 1.02), (0.82, 0.88, 1.15), mat=m["wood"])
-    # Framing timbers on corners
-    for sx in [-0.40, 0.40]:
-        for sy in [-0.43, 0.43]:
-            add_box(col, f"WM_Corner_{sx}_{sy}", (sx, sy, 1.02), (0.09, 0.09, 1.18), mat=m["wood_dark"])
-    # Elevated wooden stairs on SE/South front
-    add_box(col, "WM_StairSideL", (0.45, -0.34, 0.28), (0.68, 0.07, 0.09), rot=(0, math.radians(48), 0), mat=m["wood_dark"])
-    add_box(col, "WM_StairSideR", (0.45, 0.12, 0.28), (0.68, 0.07, 0.09), rot=(0, math.radians(48), 0), mat=m["wood_dark"])
-    for i in range(5):
-        add_box(col, f"WM_Step_{i}", (0.28 + i * 0.10, -0.11, 0.48 - i * 0.10), (0.14, 0.46, 0.05), mat=m["wood"])
-    # Door & warm window
-    add_box(col, "WM_Door", (0.42, -0.11, 0.78), (0.06, 0.34, 0.48), mat=m["wood_dark"])
-    add_box(col, "WM_Win", (0.42, 0.18, 1.24), (0.06, 0.22, 0.24), mat=m["window_glow"])
-
-    # Warm golden thatched roof
-    add_pitched_roof(col, "WM_Roof", (0, 0, 1.58), 1.02, 1.06, 0.56, rot_z=0.0, mat=m["thatch"])
-
-    # Resting carved millstone on the left ground (matches champions.jpg!)
-    add_cyl(col, "WM_Millstone", (-0.65, -0.58, 0.07), r=0.20, h=0.12, verts=20, mat=m["stone"])
-    add_cyl(col, "WM_MillHole", (-0.65, -0.58, 0.08), r=0.05, h=0.14, verts=12, mat=m["stone_dark"])
-
-    # Rotating Windmill Sails Hub (facing SE / +X toward camera!)
-    hub = bpy.data.objects.new("WM_SailsHub", None)
-    hub.location = Vector((0.49, 0.0, 1.28))
-    col.objects.link(hub)
-    hub_cyl = add_cyl(col, "WM_HubCyl", (0.49, 0.0, 1.28), r=0.11, h=0.22, verts=16, rot=(0, math.radians(90), 0), mat=m["wood_dark"])
-    hub_cyl.parent = hub
-    hub_cyl.matrix_parent_inverse = hub.matrix_world.inverted()
-
-    for idx in range(4):
-        ang = math.radians(idx * 90.0 + 20.0)
-        dy = math.cos(ang)
-        dz = math.sin(ang)
-        # Main sail spar
-        spar = add_box(col, f"WM_Spar_{idx}", (0.55, dy * 0.56, 1.28 + dz * 0.56), (0.05, 1.12, 0.06),
-                       rot=(ang, 0, 0), mat=m["wood_dark"])
-        spar.parent = hub
-        spar.matrix_parent_inverse = hub.matrix_world.inverted()
-        # Lattice canvas sail panel offset slightly to one side of spar
-        py = -math.sin(ang)
-        pz = math.cos(ang)
-        sail = add_box(col, f"WM_Sail_{idx}", (0.57, dy * 0.64 + py * 0.14, 1.28 + dz * 0.64 + pz * 0.14),
-                       (0.025, 0.86, 0.28), rot=(ang, 0, 0), mat=m["sail_cloth"])
-        sail.parent = hub
-        sail.matrix_parent_inverse = hub.matrix_world.inverted()
-        # Lattice wooden ribs across sail
-        for rib in [-0.30, -0.10, 0.10, 0.30]:
-            r_obj = add_box(col, f"WM_Rib_{idx}_{rib}",
-                            (0.585, dy * (0.64 + rib) + py * 0.14, 1.28 + dz * (0.64 + rib) + pz * 0.14),
-                            (0.03, 0.03, 0.30), rot=(ang, 0, 0), mat=m["wood_dark"])
-            r_obj.parent = hub
-            r_obj.matrix_parent_inverse = hub.matrix_world.inverted()
-    return hub
-
-
-# ============================================================
-# 3. FOUNTAIN OF YOUTH (Tiered stone basin + pillars + animated water!)
-# ============================================================
-def build_fountain(col, m):
-    # Outer stepped circular base & wide basin
-    add_cyl(col, "Fnt_Step1", (0, 0, 0.06), r=0.92, h=0.12, verts=32, mat=m["marble"])
-    add_cyl(col, "Fnt_Rim1", (0, 0, 0.22), r=0.80, h=0.22, verts=32, mat=m["marble"])
-    water1 = add_cyl(col, "Fnt_Water1", (0, 0, 0.31), r=0.72, h=0.06, verts=32, mat=m["water_glow"])
-
-    # Middle tier pedestal & basin
-    add_cyl(col, "Fnt_Ped1", (0, 0, 0.44), r=0.30, h=0.32, verts=24, mat=m["marble"])
-    add_cone(col, "Fnt_Rim2", (0, 0, 0.64), r1=0.32, r2=0.52, h=0.18, verts=28, mat=m["marble"])
-    water2 = add_cyl(col, "Fnt_Water2", (0, 0, 0.72), r=0.45, h=0.05, verts=28, mat=m["water_glow"])
-
-    # Upper spire finial
-    add_cyl(col, "Fnt_Ped2", (0, 0, 0.88), r=0.14, h=0.30, verts=20, mat=m["marble"])
-    add_cone(col, "Fnt_Bowl3", (0, 0, 1.04), r1=0.14, r2=0.26, h=0.14, verts=20, mat=m["marble"])
-
-    # Flanking classical stone pillars (matches champions.jpg!)
-    for idx, (px, py) in enumerate([(-0.68, 0.68), (0.68, -0.68), (-0.68, -0.68), (0.68, 0.68)]):
-        if idx in (0, 3):  # two tall corner columns behind fountain
-            add_box(col, f"Fnt_PBase_{idx}", (px, py, 0.09), (0.28, 0.28, 0.18), mat=m["stone_dark"])
-            add_cyl(col, f"Fnt_Col_{idx}", (px, py, 0.68), r=0.10, h=1.06, verts=16, mat=m["marble"])
-            add_box(col, f"Fnt_Cap_{idx}", (px, py, 1.24), (0.26, 0.26, 0.12), mat=m["marble"])
-        else:  # front low ornamental urns
-            add_cyl(col, f"Fnt_UrnBase_{idx}", (px, py, 0.16), r=0.13, h=0.32, verts=16, mat=m["marble"])
-            add_sphere(col, f"Fnt_UrnTop_{idx}", (px, py, 0.36), (0.14, 0.14, 0.12), mat=m["marble"])
-
-    # Animated Water Jet & Droplets
-    jet = add_cone(col, "Fnt_Jet", (0, 0, 1.32), r1=0.06, r2=0.12, h=0.52, verts=14, mat=m["spray"])
-    drops = []
-    for k in range(8):
-        ang = k * (2 * math.pi / 8.0)
-        d = add_sphere(col, f"Fnt_Drop_{k}", (0.26 * math.cos(ang), 0.26 * math.sin(ang), 1.12), (0.045, 0.045, 0.07), mat=m["spray"])
-        drops.append((d, ang))
-    return jet, drops, water1, water2
-
-
-# ============================================================
-# 4. CEMETERY / GRAVEYARD (3x3 tile footprint)
-# ============================================================
-def build_cemetery(col, m):
-    S = 1.32
-    # Ground earth inside yard
-    add_box(col, "Cem_Ground", (0, 0, 0.03), (S * 2, S * 2, 0.06), mat=m["stone_dark"])
-    # Low stone perimeter curb walls (gate opening on SE wall x = +S)
-    add_box(col, "Cem_WallNW", (-S, 0, 0.14), (0.16, S * 2 + 0.1, 0.28), mat=m["stone"])
-    add_box(col, "Cem_WallNE", (0, S, 0.14), (S * 2 + 0.1, 0.16, 0.28), mat=m["stone"])
-    add_box(col, "Cem_WallSW", (0, -S, 0.14), (S * 2 + 0.1, 0.16, 0.28), mat=m["stone"])
-    add_box(col, "Cem_WallSE_L", (S, 0.88, 0.14), (0.16, 0.90, 0.28), mat=m["stone"])
-    add_box(col, "Cem_WallSE_R", (S, -0.88, 0.14), (0.16, 0.90, 0.28), mat=m["stone"])
-
-    # Corner & Gate Stone Piers
-    piers = [(-S, -S), (-S, S), (S, -S), (S, S), (S, 0.44), (S, -0.44), (-S, 0), (0, S), (0, -S)]
-    for i, (px, py) in enumerate(piers):
-        add_box(col, f"Cem_Pier_{i}", (px, py, 0.30), (0.22, 0.22, 0.60), mat=m["stone"])
-        add_box(col, f"Cem_PierCap_{i}", (px, py, 0.63), (0.26, 0.26, 0.08), mat=m["stone_dark"])
-
-    # Black Wrought-Iron Spiked Fence Rails & Picket Bars
-    def iron_span(x0, y0, x1, y1, name):
-        dx, dy = x1 - x0, y1 - y0
-        dist = math.hypot(dx, dy)
-        ang = math.atan2(dy, dx)
-        mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
-        add_box(col, f"{name}_Top", (mx, my, 0.54), (dist, 0.035, 0.035), rot=(0, 0, ang), mat=m["iron"])
-        add_box(col, f"{name}_Mid", (mx, my, 0.34), (dist, 0.03, 0.03), rot=(0, 0, ang), mat=m["iron"])
-        steps = max(3, int(dist / 0.14))
-        for k in range(1, steps):
-            t = k / float(steps)
-            add_cyl(col, f"{name}_B{k}", (x0 + dx * t, y0 + dy * t, 0.44), r=0.014, h=0.34, verts=6, mat=m["iron"])
-
-    iron_span(-S, -S, -S, S, "FenceNW")
-    iron_span(-S, S, S, S, "FenceNE")
-    iron_span(-S, -S, S, -S, "FenceSW")
-    iron_span(S, 0.44, S, S, "FenceSE_L")
-    iron_span(S, -S, S, -0.44, "FenceSE_R")
-    # Tall ornate wrought-iron double entrance gate
-    iron_span(S, -0.42, S, 0.42, "IronGate")
-    add_box(col, "GateArchBar", (S, 0, 0.66), (0.04, 0.88, 0.05), mat=m["iron"])
-
-    # Central Octagonal Stone Mausoleum / Crypt
-    add_cyl(col, "Mausoleum_Base", (-0.12, 0.0, 0.12), r=0.52, h=0.24, verts=8, mat=m["stone_dark"])
-    add_cyl(col, "Mausoleum_Body", (-0.12, 0.0, 0.56), r=0.44, h=0.72, verts=8, mat=m["marble"])
-    add_cone(col, "Mausoleum_Roof", (-0.12, 0.0, 1.12), r1=0.50, r2=0.06, h=0.42, verts=8, mat=m["stone_dark"])
-    add_box(col, "Mausoleum_Door", (0.28, 0.0, 0.42), (0.12, 0.28, 0.48), mat=m["iron"])
-
-    # Atmospheric Rows of Tilted Gravestones, Slabs & Obelisks
-    rng = random.Random(314)
-    spots = [
-        (-0.85, -0.82), (-0.88, -0.35), (-0.82, 0.42), (-0.85, 0.86),
-        (-0.35, -0.86), (-0.30, 0.84), (0.22, -0.84), (0.30, 0.78),
-        (0.76, -0.82), (0.78, -0.42), (0.74, 0.52), (0.78, 0.86),
-        (0.55, 0.16), (-0.52, -0.52), (-0.48, 0.52), (0.42, -0.46),
+    # B. Northern Great Hall Wing (L-shaped timber-and-stone barracks with weathered cedar roofs & glowing windows)
+    halls = [
+        ("Hall_North", (-0.10,  1.28, 0.46), (1.05, 0.42, 0.46), 0.0),
+        ("Hall_West",  (-1.28, -0.32, 0.44), (0.42, 0.88, 0.44), math.pi * 0.5),
+        ("Hall_East",  ( 1.05,  0.96, 0.46), (0.52, 0.42, 0.46), 0.0),
+        ("Hall_South", (-0.52, -1.28, 0.42), (0.62, 0.36, 0.42), 0.0),
     ]
-    for i, (gx, gy) in enumerate(spots):
-        tilt_x = rng.uniform(-0.14, 0.14)
-        tilt_y = rng.uniform(-0.14, 0.14)
-        h = rng.uniform(0.28, 0.48)
-        if i % 4 == 0:
-            # Tall spire / cross gravestone
-            add_box(col, f"Grave_{i}", (gx, gy, h * 0.55), (0.09, 0.18, h * 1.15), rot=(tilt_x, tilt_y, rng.uniform(-0.2, 0.2)), mat=m["marble"])
-            add_box(col, f"GraveBar_{i}", (gx, gy, h * 0.82), (0.08, 0.30, 0.07), rot=(tilt_x, tilt_y, 0), mat=m["marble"])
+    for hname, hloc, hsc, r_ang in halls:
+        add_prim('cube', hname, hloc, hsc, col, m["castle_stone"], smooth=False, bevel=0.02)
+        if r_ang == 0.0:
+            add_pitched_roof(hname + "_Roof", (hloc[0], hloc[1], hloc[2] * 2.0), hsc[0] + 0.06, hsc[1] + 0.08, 0.48, col, m["thatch"], rot_z=0.0)
+            # Glowing arched windows
+            for wx in (-hsc[0] * 0.45, 0.0, hsc[0] * 0.45):
+                add_prim('cube', f"{hname}_Win_{wx:.1f}", (hloc[0] + wx, hloc[1] - hsc[1] - 0.01, hloc[2] + 0.08),
+                         (0.08, 0.02, 0.13), col, m["window_glow"])
         else:
-            add_box(col, f"Grave_{i}", (gx, gy, h * 0.5), (0.09, 0.24, h), rot=(tilt_x, tilt_y, rng.uniform(-0.25, 0.25)), mat=m["marble"])
-            add_box(col, f"GraveSlab_{i}", (gx + 0.15, gy, 0.08), (0.28, 0.20, 0.08), mat=m["stone"])
+            add_pitched_roof(hname + "_Roof", (hloc[0], hloc[1], hloc[2] * 2.0), hsc[1] + 0.06, hsc[0] + 0.08, 0.46, col, m["thatch"], rot_z=r_ang)
+            for wy in (-hsc[1] * 0.45, hsc[1] * 0.45):
+                add_prim('cube', f"{hname}_Win_{wy:.1f}", (hloc[0] + hsc[0] + 0.01, hloc[1] + wy, hloc[2] + 0.08),
+                         (0.02, 0.08, 0.13), col, m["window_glow"])
+
+    # C. Iconic Central Courtyard Chapel / Bell Rotunda Tower (matches champions.jpg!)
+    add_prim('cyl', "Rotunda_Base", (0.28, -0.30, 0.46), (0.42, 0.42, 0.46), col, m["castle_stone"], verts=18)
+    add_prim('cyl', "Rotunda_Upper", (0.28, -0.30, 1.05), (0.30, 0.30, 0.28), col, m["castle_trim"], verts=18)
+    add_prim('cone', "Rotunda_Spire", (0.28, -0.30, 1.56), (0.37, 0.37, 0.34), col, m["thatch"], r1=1.0, r2=0.05, depth=2.0, verts=18)
+    add_prim('sphere', "Rotunda_Finial", (0.28, -0.30, 1.92), (0.06, 0.06, 0.08), col, m["gold"])
+    add_prim('cube', "Rotunda_Door", (0.68, -0.30, 0.24), (0.04, 0.14, 0.24), col, m["dark_wood"])
 
 
-# ============================================================
-# 5. GOLD MINE / TIMBER WATCHTOWER WITH ORE CHUTE
-# ============================================================
-def build_gold_mine(col, m):
-    # Dark mine pit entrance below tower
-    add_cyl(col, "Mine_Pit", (-0.10, 0.10, 0.03), r=0.52, h=0.06, verts=18, mat=m["iron"])
-    # 4 Sturdy Timber Corner Legs
-    for sx in [-0.46, 0.26]:
-        for sy in [-0.26, 0.46]:
-            add_box(col, f"Mine_Post_{sx}_{sy}", (sx, sy, 0.72), (0.11, 0.11, 1.44), mat=m["wood_dark"])
-    # Cross braces & upper deck platform
-    add_box(col, "Mine_Platform", (-0.10, 0.10, 1.02), (0.92, 0.92, 0.10), mat=m["wood"])
-    # Guard railings around platform
-    add_box(col, "Mine_RailN", (-0.52, 0.10, 1.24), (0.06, 0.84, 0.06), mat=m["wood_dark"])
-    add_box(col, "Mine_RailS", (0.32, 0.10, 1.24), (0.06, 0.84, 0.06), mat=m["wood_dark"])
-    add_box(col, "Mine_RailE", (-0.10, 0.52, 1.24), (0.84, 0.06, 0.06), mat=m["wood_dark"])
-    add_box(col, "Mine_RailW", (-0.10, -0.32, 1.24), (0.84, 0.06, 0.06), mat=m["wood_dark"])
-    # Upper roof posts & gable shingled wooden roof
-    for sx in [-0.46, 0.26]:
-        for sy in [-0.26, 0.46]:
-            add_box(col, f"Mine_TopPost_{sx}_{sy}", (sx, sy, 1.34), (0.08, 0.08, 0.62), mat=m["wood_dark"])
-    add_pitched_roof(col, "Mine_Roof", (-0.10, 0.10, 1.62), 1.06, 1.06, 0.48, rot_z=0.0, mat=m["wood"])
+# ---------------------------------------------------------------------------
+# 2. POST WINDMILL (16 SMOOTH FRAMES OF BILLOWING CANVAS SAILS!)
+# ---------------------------------------------------------------------------
+def build_windmill(col, m):
+    # Heavy stone plinth & timber cross-braced trestle base
+    add_prim('cyl', "Mill_StoneBase", (0, 0, 0.10), (0.58, 0.58, 0.10), col, m["castle_trim"], verts=12)
+    add_prim('cube', "Mill_Trestle", (0, 0, 0.34), (0.38, 0.38, 0.26), col, m["dark_wood"], smooth=False, bevel=0.02)
+    for ang in (0, math.pi * 0.5, math.pi, math.pi * 1.5):
+        add_prim('cube', f"Mill_Brace_{ang:.1f}", (math.cos(ang) * 0.36, math.sin(ang) * 0.36, 0.26),
+                 (0.08, 0.08, 0.32), col, m["dark_wood"],
+                 rot=(math.sin(ang) * 0.52, -math.cos(ang) * 0.52, 0), smooth=False)
 
-    # Wooden Ladder leaning up SW/front side
-    add_box(col, "Mine_LadL", (0.30, -0.18, 0.54), (0.05, 0.05, 1.12), rot=(0, -0.18, 0), mat=m["wood"])
-    add_box(col, "Mine_LadR", (0.30, 0.12, 0.54), (0.05, 0.05, 1.12), rot=(0, -0.18, 0), mat=m["wood"])
-    for r in range(6):
-        add_box(col, f"Mine_Rung_{r}", (0.35 - r * 0.028, -0.03, 0.14 + r * 0.16), (0.04, 0.30, 0.04), mat=m["wood"])
+    # Rustic timber-framed Millhouse body
+    add_prim('cube', "Mill_Body", (0, 0, 0.96), (0.46, 0.44, 0.52), col, m["wood"], smooth=False, bevel=0.025)
+    # Corner timber framing posts
+    for sx in (-0.45, 0.45):
+        for sy in (-0.43, 0.43):
+            add_prim('cube', f"Mill_Post_{sx}_{sy}", (sx, sy, 0.96), (0.055, 0.055, 0.54), col, m["dark_wood"], smooth=False)
 
-    # Slanted Wooden Ore Chute pouring onto gleaming Gold Ore Pile (SE side!)
-    add_box(col, "Mine_Chute", (0.48, -0.40, 0.44), (0.82, 0.34, 0.08), rot=(0.2, 0.52, -0.65), mat=m["wood"])
-    add_box(col, "Mine_ChutePost", (0.68, -0.58, 0.24), (0.08, 0.08, 0.48), mat=m["wood_dark"])
+    # Steep thatched/shingled hipped roof with overhanging eaves
+    add_pitched_roof("Mill_Roof", (0, 0, 1.46), 0.58, 0.56, 0.54, col, m["thatch"], rot_z=0.0)
+    add_prim('cube', "Mill_RoofRidge", (0, 0, 2.00), (0.58, 0.05, 0.05), col, m["dark_wood"], smooth=False)
 
-    # Gleaming Gold Ore Heap poured beside chute
-    rng = random.Random(55)
-    for k in range(26):
-        ang = rng.uniform(0, 2 * math.pi)
-        rad = rng.uniform(0.0, 0.38)
-        z = max(0.06, (0.38 - rad) * 0.72 + rng.uniform(0.0, 0.08))
-        sz = rng.uniform(0.07, 0.15)
-        add_sphere(col, f"Mine_Gold_{k}", (0.68 + rad * math.cos(ang), -0.45 + rad * math.sin(ang), z),
-                   (sz, sz * 0.9, sz * 0.78), mat=m["gold"], seg=10, rings=8)
+    # Warm glowing doorway, porch stairs, leaning spare millstone & flour sacks!
+    add_prim('cube', "Mill_DoorFrame", (0.47, 0.0, 0.72), (0.04, 0.18, 0.26), col, m["dark_wood"])
+    add_prim('cube', "Mill_DoorGlow", (0.48, 0.0, 0.72), (0.02, 0.13, 0.21), col, m["window_glow"])
+    # Wooden entry stairs on SE front
+    for si in range(5):
+        add_prim('cube', f"Mill_Step_{si}", (0.54 + si * 0.09, 0.0, 0.44 - si * 0.09),
+                 (0.06, 0.20, 0.03), col, m["wood"], smooth=False)
+    # Leaning stone millwheel & grain sacks beside base (just like champions.jpg!)
+    add_prim('cyl', "Mill_SpareStone", (-0.64, -0.58, 0.06), (0.18, 0.18, 0.06), col, m["castle_stone"], verts=18)
+    add_prim('cyl', "Mill_StoneHole", (-0.64, -0.58, 0.07), (0.05, 0.05, 0.07), col, m["dark_wood"], verts=12)
+    for si, sloc in enumerate([(-0.46, 0.44, 0.13), (-0.34, 0.54, 0.12)]):
+        add_prim('sphere', f"Mill_Sack_{si}", sloc, (0.13, 0.11, 0.15), col, m["sail"], subsurf=1)
 
-    # Decorative Granite Boulders behind mine (matches champions.jpg!)
-    add_sphere(col, "Mine_Rock1", (-0.82, 0.25, 0.18), (0.32, 0.28, 0.24), mat=m["rock"], seg=12, rings=8)
-    add_sphere(col, "Mine_Rock2", (-0.60, -0.22, 0.12), (0.20, 0.18, 0.15), mat=m["rock"], seg=10, rings=8)
+    # ANIMATED 4-BLADE LATTICE WINDMILL SAILS HUB (faces SE-front +X/-Y toward camera!)
+    sail_hub = bpy.data.objects.new("Windmill_SailHub", None)
+    sail_hub.location = (0.36, -0.34, 1.24)
+    # Orient hub facing directly along (+1, -1) isometric front toward camera!
+    sail_hub.rotation_euler = Euler((0, 0, math.radians(-45.0)))
+    link_to(sail_hub, col)
+
+    # Axle shaft & iron hub cap
+    add_prim('cyl', "Mill_Axle", (0.10, 0, 0), (0.075, 0.075, 0.22), col, m["dark_wood"], sail_hub,
+             rot=(0, math.pi * 0.5, 0))
+    add_prim('sphere', "Mill_HubCap", (0.24, 0, 0), (0.09, 0.10, 0.10), col, m["wrought_iron"], sail_hub)
+
+    # 4 ornate wooden lattice sails with pitched hand-painted canvas vanes!
+    for bi in range(4):
+        b_ang = bi * math.pi * 0.5
+        arm_piv = bpy.data.objects.new(f"Mill_SailArm_{bi}", None)
+        arm_piv.location = (0.22, 0, 0)
+        arm_piv.rotation_euler = Euler((b_ang, 0, 0))
+        link_to(arm_piv, col, sail_hub)
+        # Main long oak spar
+        add_prim('cube', f"Mill_Spar_{bi}", (0, 0, 0.56), (0.032, 0.036, 0.58), col, m["dark_wood"], arm_piv, smooth=False)
+        # Cross wooden lattice ribs
+        for ri in range(6):
+            rz = 0.28 + ri * 0.165
+            add_prim('cube', f"Mill_Rib_{bi}_{ri}", (0.015, 0.14, rz), (0.016, 0.16, 0.018), col, m["wood"], arm_piv,
+                     rot=(0, 0, math.radians(-10)), smooth=False)
+        # Pitched billowing stitched canvas sail panel
+        add_prim('cube', f"Mill_Canvas_{bi}", (0.024, 0.15, 0.70), (0.012, 0.16, 0.44), col, m["sail"], arm_piv,
+                 rot=(0, 0, math.radians(-10)), smooth=False)
+        # Outer spar framing strip
+        add_prim('cube', f"Mill_OuterBar_{bi}", (0.040, 0.29, 0.70), (0.014, 0.014, 0.44), col, m["dark_wood"], arm_piv, smooth=False)
+
+    return {"hub": sail_hub}
 
 
-# ============================================================
-# 6. FAIRY RING / MAGIC MUSHROOM CIRCLE (Animated Sparkles!)
-# ============================================================
-def build_fairy_ring(col, m):
-    # Ring of colorful fairytale oversized mushrooms (matches champions.jpg!)
-    mushrooms = [
-        # (x, y, stem_h, cap_r, cap_h, mat_key, tilt)
-        (-0.56, -0.20, 0.34, 0.24, 0.14, "mush_magenta", (0.12, -0.15, 0)),
-        (-0.34,  0.48, 0.42, 0.20, 0.22, "mush_orange",  (-0.1, 0.10, 0)),
-        ( 0.10,  0.56, 0.38, 0.25, 0.16, "mush_cyan",    (0.05, 0.08, 0)),
-        ( 0.56,  0.22, 0.30, 0.26, 0.14, "mush_gold",    (-0.08, -0.12, 0)),
-        ( 0.64, -0.24, 0.26, 0.20, 0.13, "mush_orange",  (0.10, 0.06, 0)),
-        ( 0.22, -0.58, 0.22, 0.22, 0.14, "mush_magenta", (-0.12, 0.08, 0)),
-        (-0.22, -0.56, 0.28, 0.25, 0.14, "mush_cyan",    (0.06, -0.10, 0)),
-        (-0.68, -0.44, 0.18, 0.13, 0.12, "mush_gold",    (0.15, 0.10, 0)),
-        ( 0.44, -0.44, 0.20, 0.12, 0.16, "mush_stem",    (-0.10, 0.05, 0)),
-        (-0.10,  0.34, 0.24, 0.14, 0.18, "mush_magenta", (0.05, -0.12, 0)),
+# ---------------------------------------------------------------------------
+# 3. FOUNTAIN OF YOUTH (16 SMOOTH FRAMES OF CASCADING WATER & SPARKLES!)
+# ---------------------------------------------------------------------------
+def build_fountain(col, m):
+    # Stepped circular veined-marble base & lower pool basin
+    add_prim('cyl', "Fnt_Step1", (0, 0, 0.06), (1.02, 1.02, 0.06), col, m["marble"], verts=28)
+    add_prim('cyl', "Fnt_BasinWall", (0, 0, 0.22), (0.90, 0.90, 0.16), col, m["marble"], verts=28)
+    add_prim('torus', "Fnt_BasinRim", (0, 0, 0.37), (0.90, 0.90, 0.45), col, m["marble"], maj=1.0, min=0.09, mseg=32)
+    add_prim('torus', "Fnt_GoldBand", (0, 0, 0.22), (0.91, 0.91, 0.18), col, m["bronze"], maj=1.0, min=0.04, mseg=32)
+    water_low = add_prim('cyl', "Fnt_WaterLow", (0, 0, 0.30), (0.83, 0.83, 0.04), col, m["fountain_water"], verts=28)
+
+    # Central fluted pedestal & middle basin
+    add_prim('cyl', "Fnt_Pedestal1", (0, 0, 0.48), (0.28, 0.28, 0.24), col, m["marble"], verts=20)
+    add_prim('cone', "Fnt_BowlMid", (0, 0, 0.64), (0.56, 0.56, 0.14), col, m["marble"], r1=0.55, r2=1.0, depth=2.0, verts=24)
+    add_prim('torus', "Fnt_BowlMidRim", (0, 0, 0.77), (0.56, 0.56, 0.28), col, m["bronze"], maj=1.0, min=0.07, mseg=28)
+    water_mid = add_prim('cyl', "Fnt_WaterMid", (0, 0, 0.74), (0.50, 0.50, 0.03), col, m["fountain_water"], verts=24)
+
+    # Upper bowl & gilded finial spout
+    add_prim('cyl', "Fnt_Pedestal2", (0, 0, 0.92), (0.16, 0.16, 0.18), col, m["marble"], verts=16)
+    add_prim('cone', "Fnt_BowlTop", (0, 0, 1.04), (0.30, 0.30, 0.09), col, m["marble"], r1=0.55, r2=1.0, depth=2.0, verts=20)
+    add_prim('sphere', "Fnt_SpoutOrb", (0, 0, 1.14), (0.10, 0.10, 0.12), col, m["gold"])
+
+    # Two Classical Fluted Ionic Columns flanking the Fountain (exact signature silhouette from champions.jpg!)
+    for ci, (cx, cy) in enumerate([(-0.96, 0.76), (0.96, -0.76)]):
+        add_prim('cube', f"Fnt_ColPlinth_{ci}", (cx, cy, 0.08), (0.22, 0.22, 0.08), col, m["marble"], smooth=False, bevel=0.02)
+        add_prim('cyl', f"Fnt_ColShaft_{ci}", (cx, cy, 0.64), (0.13, 0.13, 0.52), col, m["marble"], verts=16)
+        add_prim('torus', f"Fnt_ColCap_{ci}", (cx, cy, 1.16), (0.16, 0.16, 0.18), col, m["bronze"], maj=1.0, min=0.22)
+        add_prim('sphere', f"Fnt_ColUrn_{ci}", (cx, cy, 1.28), (0.12, 0.12, 0.15), col, m["marble"])
+
+    # Animated Water Plume, Cascading Droplet Ribbons & Sparkling Mist Pearls (16 smooth frames!)
+    plume = add_prim('cone', "Fnt_Plume", (0, 0, 1.38), (0.14, 0.14, 0.26), col, m["water_foam"], r1=0.28, r2=1.0, depth=2.0, verts=16)
+    drops = []
+    for i in range(16):
+        ang = (i / 16.0) * math.tau
+        d = add_prim('sphere', f"Fnt_Drop_{i}", (math.cos(ang) * 0.4, math.sin(ang) * 0.4, 0.9),
+                     (0.055, 0.055, 0.075), col, m["water_foam"], seg=10, rings=8)
+        drops.append((d, ang, i % 2))
+    ripples = [
+        add_prim('torus', "Fnt_Ripple1", (0, 0, 0.34), (0.42, 0.42, 0.10), col, m["water_foam"], maj=1.0, min=0.05),
+        add_prim('torus', "Fnt_Ripple2", (0, 0, 0.34), (0.68, 0.68, 0.10), col, m["water_foam"], maj=1.0, min=0.04),
     ]
-    for i, (mx, my, sh, cr, ch, mk, rot) in enumerate(mushrooms):
-        add_cyl(col, f"MushStem_{i}", (mx, my, sh * 0.5), r=cr * 0.28, h=sh, verts=12, rot=rot, mat=m["mush_stem"])
-        add_sphere(col, f"MushCap_{i}", (mx, my, sh), (cr, cr, ch), mat=m[mk], seg=16, rings=10)
-        # Cute spotted cap dots on cyan/orange caps
-        if mk in ("mush_cyan", "mush_orange"):
-            for s in range(4):
-                a = s * 1.57 + i
-                add_sphere(col, f"MushSpot_{i}_{s}",
-                           (mx + cr * 0.55 * math.cos(a), my + cr * 0.55 * math.sin(a), sh + ch * 0.65),
-                           (0.035, 0.035, 0.025), mat=m["mush_stem"], seg=8, rings=6)
-
-    # Center glowing enchanted emerald-cyan fairy glow & animated sparkles
-    glow_disc = add_cyl(col, "Fairy_CoreGlow", (0, 0, 0.02), r=0.16, h=0.03, verts=20, mat=m["fairy_glow"])
-    sparkles = []
-    for k in range(8):
-        ang = k * (2 * math.pi / 8.0)
-        r = 0.16 + 0.14 * (k % 2)
-        sp = add_sphere(col, f"Fairy_Spark_{k}", (r * math.cos(ang), r * math.sin(ang), 0.22 + 0.08 * (k % 3)),
-                        (0.045, 0.045, 0.045), mat=m["fairy_glow"], seg=10, rings=8)
-        sparkles.append((sp, ang, r))
-    return glow_disc, sparkles
+    return {"plume": plume, "drops": drops, "ripples": ripples, "wlow": water_low, "wmid": water_mid}
 
 
-# ============================================================
-# 7. MAGIC WELL / ARCANE SHRINE (Horned arch + glowing green orb!)
-# ============================================================
+def animate_fountain(rig, phase):
+    th = phase * math.tau
+    rig["plume"].scale = (0.14 + 0.03 * math.sin(th * 2.0), 0.14 + 0.03 * math.cos(th * 2.0), 0.25 + 0.05 * math.sin(th))
+    rig["plume"].location.z = 1.36 + 0.04 * math.sin(th)
+    for idx, (d, ang, tier) in enumerate(rig["drops"]):
+        t = (phase + idx / 16.0) % 1.0
+        if tier == 0:
+            # Upper jet arching from crown spout to middle bowl
+            r = 0.08 + t * 0.38
+            z = 1.24 + math.sin(t * math.pi) * 0.34 - t * 0.50
+        else:
+            # Middle bowl cascading down into main pool
+            r = 0.48 + t * 0.28
+            z = 0.76 - (t ** 1.6) * 0.44
+        d.location = (math.cos(ang) * r, math.sin(ang) * r, z)
+        sc = 0.042 + 0.025 * math.sin(t * math.pi)
+        d.scale = (sc, sc, sc * 1.4)
+    # Expanding shimmering pool ripples
+    for ri, rp in enumerate(rig["ripples"]):
+        rt = (phase + ri * 0.5) % 1.0
+        rr = 0.36 + rt * 0.42
+        rp.scale = (rr, rr, 0.08 * (1.0 - rt * 0.7))
+
+
+# ---------------------------------------------------------------------------
+# 4. SILENT CRYPTS GOTHIC CEMETERY (HERETIC / HEXEN ATMOSPHERE!)
+# ---------------------------------------------------------------------------
+def build_cemetery(col, m):
+    rng = random.Random(616)
+    # Mossy earthen cemetery ground plinth
+    add_prim('cube', "Cem_Ground", (0, 0, 0.04), (1.38, 1.38, 0.05), col, m["cemetery_stone"], smooth=False)
+
+    # Perimeter low stone wall + 8 gothic corner/gate piers + wrought-iron spear fencing!
+    L = 1.28
+    # 4 wall sides (opening on SE +X side for double iron gates)
+    walls = [
+        ((-L, 0, 0.16), (0.10, L, 0.16)),
+        (( 0, L, 0.16), (L, 0.10, 0.16)),
+        (( 0,-L, 0.16), (L, 0.10, 0.16)),
+        (( L,-0.80, 0.16), (0.10, 0.48, 0.16)),
+        (( L, 0.80, 0.16), (0.10, 0.48, 0.16)),
+    ]
+    for wi, (wloc, wsc) in enumerate(walls):
+        add_prim('cube', f"Cem_Wall_{wi}", wloc, wsc, col, m["cemetery_stone"], smooth=False, bevel=0.02)
+
+    # Stone piers with carved stone finials
+    piers = [(-L, -L), (-L, L), (L, -L), (L, L), (-L, 0), (0, L), (0, -L), (L, -0.34), (L, 0.34)]
+    for pi, (px, py) in enumerate(piers):
+        add_prim('cube', f"Cem_Pier_{pi}", (px, py, 0.34), (0.15, 0.15, 0.34), col, m["cemetery_stone"], smooth=False, bevel=0.02)
+        add_prim('sphere', f"Cem_Finial_{pi}", (px, py, 0.74), (0.09, 0.09, 0.12), col, m["cemetery_stone"])
+
+    # Wrought-iron spear-tip fence bars along all 4 perimeter walls
+    for idx in range(-6, 7):
+        pos = idx * 0.20
+        if abs(pos) < 1.15:
+            for fx, fy in [(-L, pos), (pos, L), (pos, -L)]:
+                add_prim('cyl', f"Fence_{fx:.1f}_{fy:.1f}_{idx}", (fx, fy, 0.46), (0.015, 0.015, 0.24), col, m["wrought_iron"])
+                add_prim('cone', f"Spear_{fx:.1f}_{fy:.1f}_{idx}", (fx, fy, 0.72), (0.026, 0.026, 0.06), col, m["wrought_iron"])
+            if abs(pos) > 0.38:
+                add_prim('cyl', f"FenceSE_{idx}", (L, pos, 0.46), (0.015, 0.015, 0.24), col, m["wrought_iron"])
+                add_prim('cone', f"SpearSE_{idx}", (L, pos, 0.72), (0.026, 0.026, 0.06), col, m["wrought_iron"])
+    # Horizontal iron fence rails + arched gothic SE entrance gate!
+    for rloc, rsc in [((-L, 0, 0.62), (0.02, L, 0.02)), ((0, L, 0.62), (L, 0.02, 0.02)), ((0, -L, 0.62), (L, 0.02, 0.02))]:
+        add_prim('cube', "Cem_Rail", rloc, rsc, col, m["wrought_iron"], smooth=False)
+    add_prim('torus', "Cem_GateArch", (L, 0, 0.66), (0.34, 0.34, 0.16), col, m["wrought_iron"],
+             rot=(0, math.pi * 0.5, 0), maj=1.0, min=0.07)
+    for gi in (-0.22, -0.10, 0.10, 0.22):
+        add_prim('cyl', f"Cem_GateBar_{gi}", (L, gi, 0.42), (0.018, 0.018, 0.36), col, m["wrought_iron"])
+
+    # Central Domed Octagonal Gothic Crypt Mausoleum!
+    add_prim('cyl', "Crypt_Step", (-0.08, 0.06, 0.12), (0.52, 0.52, 0.08), col, m["cemetery_stone"], verts=8, smooth=False)
+    add_prim('cyl', "Crypt_Body", (-0.08, 0.06, 0.52), (0.42, 0.42, 0.36), col, m["cemetery_stone"], verts=8, smooth=False)
+    add_prim('sphere', "Crypt_Dome", (-0.08, 0.06, 0.90), (0.40, 0.40, 0.28), col, m["cemetery_stone"], seg=12, rings=10, smooth=False)
+    add_prim('cube', "Crypt_Portal", (0.32, 0.06, 0.38), (0.08, 0.16, 0.26), col, m["wrought_iron"], smooth=False)
+    add_prim('cone', "Crypt_CrossTop", (-0.08, 0.06, 1.24), (0.04, 0.04, 0.14), col, m["wrought_iron"])
+
+    # 16 Weathered Tilted Gothic Tombstones, Celtic Crosses & Sarcophagi!
+    grave_spots = [
+        (-0.85,  0.75), (-0.45,  0.85), ( 0.42,  0.80), ( 0.78,  0.72),
+        (-0.88,  0.18), (-0.82, -0.42), (-0.75, -0.82), (-0.24, -0.84),
+        ( 0.24, -0.82), ( 0.72, -0.78), ( 0.68, -0.34), ( 0.74,  0.34),
+        (-0.42, -0.45), ( 0.32,  0.52),
+    ]
+    for gi, (gx, gy) in enumerate(grave_spots):
+        tilt_x = math.radians(rng.uniform(-12, 12))
+        tilt_y = math.radians(rng.uniform(-14, 14))
+        gh = rng.uniform(0.20, 0.34)
+        add_prim('cube', f"Grave_{gi}", (gx, gy, gh * 0.75), (0.045, 0.11, gh),
+                 col, m["marble"] if gi % 3 == 0 else m["cemetery_stone"],
+                 rot=(tilt_x, tilt_y, rng.uniform(-0.25, 0.25)), smooth=False, bevel=0.015)
+        if gi % 4 == 0:
+            # Celtic stone cross arm!
+            add_prim('cube', f"GraveCross_{gi}", (gx, gy, gh * 1.15), (0.04, 0.16, 0.045),
+                     col, m["cemetery_stone"], rot=(tilt_x, tilt_y, 0), smooth=False)
+
+
+# ---------------------------------------------------------------------------
+# 5. GOLD MINE WATCHTOWER & GLEAMING GOLD ORE CHUTE (champions.jpg!)
+# ---------------------------------------------------------------------------
+def build_gold_mine(col, m):
+    rng = random.Random(79)
+    # Dark excavated mine shaft pit ringed with craggy boulders
+    add_prim('cyl', "Mine_Pit", (-0.10, 0.08, 0.03), (0.62, 0.56, 0.04), col, m["wrought_iron"], verts=16)
+    for ri in range(8):
+        ang = (ri / 8.0) * math.tau
+        rx = -0.10 + math.cos(ang) * 0.64
+        ry = 0.08 + math.sin(ang) * 0.58
+        add_prim('ico', f"Mine_RimRock_{ri}", (rx, ry, 0.14),
+                 (rng.uniform(0.18, 0.30), rng.uniform(0.16, 0.26), rng.uniform(0.14, 0.24)),
+                 col, m["rock"], smooth=False)
+
+    # Sturdy Elevated Timber Hoist Watchtower straddling the mine shaft
+    post_locs = [(-0.56, -0.34), (0.36, -0.34), (-0.56, 0.50), (0.36, 0.50)]
+    for pi, (px, py) in enumerate(post_locs):
+        add_prim('cube', f"Mine_Post_{pi}", (px, py, 0.88), (0.065, 0.065, 0.90), col, m["dark_wood"], smooth=False)
+    # Cross bracing beams
+    add_prim('cube', "Mine_Brace1", (-0.10, -0.34, 0.62), (0.50, 0.045, 0.045), col, m["wood"], rot=(0, math.radians(34), 0), smooth=False)
+    add_prim('cube', "Mine_Brace2", ( 0.36,  0.08, 0.62), (0.045, 0.46, 0.045), col, m["wood"], rot=(math.radians(-34), 0, 0), smooth=False)
+
+    # Elevated guard/hoist deck & parapet railing
+    add_prim('cube', "Mine_Deck", (-0.10, 0.08, 1.18), (0.56, 0.52, 0.06), col, m["wood"], smooth=False)
+    for rloc, rsc in [
+        ((-0.10, -0.40, 1.38), (0.56, 0.035, 0.04)),
+        ((-0.10,  0.56, 1.38), (0.56, 0.035, 0.04)),
+        ((-0.62,  0.08, 1.38), (0.035, 0.50, 0.04)),
+        (( 0.42,  0.08, 1.38), (0.035, 0.50, 0.04)),
+    ]:
+        add_prim('cube', "Mine_Rail", rloc, rsc, col, m["dark_wood"], smooth=False)
+
+    # Pitched weathered timber roof over tower + glowing warm miner's lantern!
+    add_pitched_roof("Mine_Roof", (-0.10, 0.08, 1.78), 0.66, 0.62, 0.48, col, m["wood"], rot_z=0.0)
+    add_prim('sphere', "Mine_Lantern", (0.34, -0.26, 1.56), (0.07, 0.07, 0.10), col, m["window_glow"])
+
+    # Wooden Access Ladder leaning against front left post
+    for side_x in (-0.36, -0.18):
+        add_prim('cyl', f"Mine_LadRail_{side_x}", (side_x, -0.52, 0.58), (0.025, 0.025, 0.66), col, m["wood"],
+                 rot=(math.radians(16), 0, 0))
+    for rung_i in range(6):
+        rz = 0.16 + rung_i * 0.19
+        ry = -0.64 + rung_i * 0.055
+        add_prim('cyl', f"Mine_Rung_{rung_i}", (-0.27, ry, rz), (0.018, 0.018, 0.10), col, m["wood"],
+                 rot=(0, math.pi * 0.5, 0))
+
+    # Angled Wooden Timber Ore Chute spilling Glittering Gold Ore Mound onto SE meadow!
+    add_prim('cube', "Mine_ChuteFloor", (0.52, -0.26, 0.52), (0.48, 0.18, 0.035), col, m["wood"],
+             rot=(0, math.radians(38), math.radians(-22)), smooth=False)
+    for sy in (-0.16, 0.16):
+        add_prim('cube', f"Mine_ChuteSide_{sy}", (0.52, -0.26 + sy, 0.58), (0.48, 0.025, 0.09), col, m["dark_wood"],
+                 rot=(0, math.radians(38), math.radians(-22)), smooth=False)
+
+    # Rich Glittering Heaped Mound of Sculpted Gold Nuggets & Ore spilling out of chute!
+    for gi in range(28):
+        ang = rng.uniform(0, math.tau)
+        rad = rng.uniform(0.0, 0.44)
+        gx = 0.78 + math.cos(ang) * rad
+        gy = -0.44 + math.sin(ang) * rad * 0.85
+        gz = 0.06 + max(0.0, 0.24 - rad * 0.45) + rng.uniform(0, 0.08)
+        sc = rng.uniform(0.08, 0.16)
+        add_prim('ico', f"Mine_GoldNug_{gi}", (gx, gy, gz), (sc * 1.1, sc, sc * 0.85), col, m["gold"], smooth=False, sub=1)
+
+
+# ---------------------------------------------------------------------------
+# 6. RING OF THE FAE / ENCHANTED MUSHROOM CIRCLE (16 SMOOTH FRAMES!)
+# ---------------------------------------------------------------------------
+def build_fairy_ring(col, m):
+    rng = random.Random(404)
+    # Lush circular mossy glade core with luminous central fairy glow!
+    add_prim('cyl', "Fae_MossRing", (0, 0, 0.02), (0.98, 0.92, 0.02), col, m["moss"], verts=24)
+    core_glow = add_prim('sphere', "Fae_CenterGlow", (0, 0, 0.10), (0.36, 0.34, 0.07), col, m["fae_glow"])
+
+    # Sculpted vibrant fairytale toadstools arranged in an organic ring (matching champions.jpg!)
+    cap_mats = [m["mush_magenta"], m["mush_blue"], m["mush_orange"], m["mush_violet"], m["mush_gold"]]
+    mush_specs = [
+        (-0.82,  0.34, 0.38, 0.34, 0, True),
+        (-0.46,  0.74, 0.44, 0.26, 2, False),
+        ( 0.12,  0.84, 0.42, 0.34, 1, True),
+        ( 0.72,  0.56, 0.36, 0.36, 4, False),
+        ( 0.96,  0.04, 0.32, 0.26, 2, True),
+        ( 0.68, -0.58, 0.30, 0.24, 3, False),
+        ( 0.10, -0.78, 0.38, 0.32, 3, True),
+        (-0.48, -0.66, 0.42, 0.34, 1, False),
+        (-0.92, -0.18, 0.34, 0.24, 4, True),
+        # Companion baby toadstools
+        (-0.62,  0.58, 0.20, 0.16, 4, False),
+        ( 0.44,  0.68, 0.22, 0.16, 0, False),
+        ( 0.84, -0.32, 0.20, 0.15, 1, False),
+        (-0.22, -0.80, 0.18, 0.14, 0, False),
+    ]
+    for mi, (mx, my, mh, mr, cm_i, spotted) in enumerate(mush_specs):
+        lean_x = rng.uniform(-0.18, 0.18)
+        lean_y = rng.uniform(-0.18, 0.18)
+        # Tapered curved toadstool stem
+        add_prim('cone', f"Mush_Stem_{mi}", (mx, my, mh * 0.5), (mr * 0.34, mr * 0.34, mh * 0.52),
+                 col, m["mush_stem"], r1=1.0, r2=0.65, depth=2.0, rot=(lean_x, lean_y, 0))
+        # Domed colorful mushroom cap
+        cap_z = mh * 0.98
+        add_prim('sphere', f"Mush_Cap_{mi}", (mx, my, cap_z), (mr, mr, mr * 0.56),
+                 col, cap_mats[cm_i], rot=(lean_x, lean_y, 0), subsurf=1)
+        if spotted:
+            for si in range(6):
+                sa = (si / 6.0) * math.tau + mi
+                sr = mr * 0.62
+                add_prim('sphere', f"Mush_Spot_{mi}_{si}",
+                         (mx + math.cos(sa) * sr, my + math.sin(sa) * sr, cap_z + mr * 0.34),
+                         (mr * 0.14, mr * 0.14, mr * 0.08), col, m["mush_spot"])
+
+    # 12 Orbiting Magical Golden & Emerald Fairy Fireflies (smoothly animated across 16 frames!)
+    fireflies = []
+    for fi in range(12):
+        ang = (fi / 12.0) * math.tau
+        rad = 0.24 + (fi % 3) * 0.26
+        ff = add_prim('sphere', f"Fae_Firefly_{fi}", (math.cos(ang) * rad, math.sin(ang) * rad, 0.35),
+                      (0.048, 0.048, 0.048), col, m["fae_spark"] if fi % 2 == 0 else m["fae_glow"], seg=10, rings=8)
+        fireflies.append((ff, ang, rad, fi))
+    return {"core": core_glow, "fireflies": fireflies}
+
+
+def animate_fairy_ring(rig, phase):
+    th = phase * math.tau
+    pulse = 1.0 + 0.24 * math.sin(th)
+    rig["core"].scale = (0.36 * pulse, 0.34 * pulse, 0.07 * pulse)
+    for ff, base_ang, rad, fi in rig["fireflies"]:
+        direction = 1.0 if fi % 2 == 0 else -1.0
+        a = base_ang + direction * th
+        z = 0.26 + 0.28 * (0.5 + 0.5 * math.sin(th * 2.0 + fi * 1.1))
+        r = rad + 0.09 * math.sin(th + fi)
+        ff.location = (math.cos(a) * r, math.sin(a) * r, z)
+        sc = 0.036 + 0.024 * (0.5 + 0.5 * math.cos(th * 2.0 + fi * 1.7))
+        ff.scale = (sc, sc, sc)
+
+
+# ---------------------------------------------------------------------------
+# 7. ARCANE SHRINE / HORNED MAGIC WELL (16 SMOOTH FRAMES! champions.jpg!)
+# ---------------------------------------------------------------------------
 def build_magic_well(col, m):
-    # Ornate circular stone/red-brick stepped well
-    add_cyl(col, "Well_Base", (0, 0, 0.08), r=0.46, h=0.16, verts=24, mat=m["stone"])
-    add_cyl(col, "Well_Wall", (0, 0, 0.34), r=0.38, h=0.42, verts=24, mat=m["brick_red"])
-    add_cyl(col, "Well_Rim", (0, 0, 0.56), r=0.43, h=0.10, verts=24, mat=m["marble"])
-    # Glowing arcane blue swirling well water
-    well_water = add_cyl(col, "Well_Water", (0, 0, 0.55), r=0.34, h=0.06, verts=24, mat=m["water_glow"])
+    # Circular carved runic stone well base with bronze trim bands
+    add_prim('cyl', "Well_Step", (0, 0, 0.06), (0.64, 0.64, 0.06), col, m["castle_trim"], verts=20)
+    add_prim('cyl', "Well_Wall", (0, 0, 0.30), (0.54, 0.54, 0.26), col, m["castle_stone"], verts=20)
+    add_prim('torus', "Well_Rim", (0, 0, 0.56), (0.54, 0.54, 0.30), col, m["marble"], maj=1.0, min=0.11, mseg=24)
+    add_prim('torus', "Well_BronzeRing", (0, 0, 0.32), (0.55, 0.55, 0.22), col, m["bronze"], maj=1.0, min=0.05, mseg=24)
+    # Swirling luminous sapphire-cyan arcane water pool
+    pool = add_prim('cyl', "Well_ArcaneWater", (0, 0, 0.48), (0.45, 0.45, 0.04), col, m["arcane_blue"], verts=20)
 
-    # Ornate iron & stone crane/arch rising above well
-    for s in [-1.0, 1.0]:
-        add_cyl(col, f"Well_Post_{s}", (0, s * 0.34, 0.92), r=0.06, h=0.72, verts=12, mat=m["stone_dark"])
-    # Horned metallic crest / ring housing the emerald arcane crystal (matches champions.jpg!)
-    add_box(col, "Well_Crossbar", (0, 0, 1.26), (0.14, 0.78, 0.10), mat=m["iron"])
-    add_cone(col, "Well_HornL", (0, 0.38, 1.48), r1=0.08, r2=0.01, h=0.40, verts=12, rot=(0.28, 0, 0), mat=m["marble"])
-    add_cone(col, "Well_HornR", (0, -0.38, 1.48), r1=0.08, r2=0.01, h=0.40, verts=12, rot=(-0.28, 0, 0), mat=m["marble"])
-    add_cyl(col, "Well_CraneArm", (-0.28, 0, 0.96), r=0.045, h=0.56, verts=10, rot=(0, math.radians(65), 0), mat=m["wood"])
-    # Glowing Emerald Arcane Orb suspended inside ring!
-    orb = add_sphere(col, "Well_EmeraldOrb", (0, 0, 1.24), (0.20, 0.20, 0.22), mat=m["emerald_orb"], seg=18, rings=14)
-    orb_ring = add_cyl(col, "Well_OrbRing", (0, 0, 1.24), r=0.25, h=0.06, verts=20, rot=(math.radians(90), 0, 0), mat=m["gold"])
-    return orb, orb_ring, well_water
+    # Ornate Carved Pillars & Dramatic Horned Gargoyle/Runic Bronze Arch (signature champions.jpg silhouette!)
+    for sx in (-0.42, 0.42):
+        add_prim('cyl', f"Well_Pillar_{sx}", (sx, 0, 0.86), (0.095, 0.095, 0.34), col, m["bronze"], verts=14)
+        add_prim('torus', f"Well_PillarCap_{sx}", (sx, 0, 1.18), (0.12, 0.12, 0.14), col, m["gold"], maj=1.0, min=0.22)
+        # Dramatic curved arcane bull-horns crowning the shrine!
+        for hi, (hx, hz, hrad, rot_y) in enumerate([
+            (sx * 1.18, 1.28, 0.075, sx * 0.45),
+            (sx * 1.38, 1.46, 0.055, sx * 0.15),
+            (sx * 1.24, 1.66, 0.032, sx * -0.45),
+        ]):
+            add_prim('cone', f"Well_Horn_{sx}_{hi}", (hx, 0, hz), (hrad, hrad, 0.16),
+                     col, m["marble"], rot=(0, rot_y, 0), r1=1.0, r2=0.55, depth=2.0)
+
+    # Cross arch crown cradling the floating emerald orb
+    add_prim('torus', "Well_Arch", (0, 0, 1.18), (0.42, 0.42, 0.22), col, m["bronze"],
+             rot=(math.pi * 0.5, 0, 0), maj=1.0, min=0.14)
+
+    # Levitating, Rotating Faceted Radiant Emerald Arcane Crystal Orb + Orbiting Rune Motes!
+    orb = add_prim('ico', "Well_EmeraldOrb", (0, 0, 1.18), (0.24, 0.24, 0.28), col, m["arcane_emerald"], smooth=False, sub=1)
+    orb_ring = add_prim('torus', "Well_RuneHalo", (0, 0, 1.18), (0.34, 0.34, 0.14), col, m["gold"], maj=1.0, min=0.06)
+    sparks = []
+    for si in range(8):
+        ang = (si / 8.0) * math.tau
+        sp = add_prim('ico', f"Well_Spark_{si}", (math.cos(ang) * 0.32, math.sin(ang) * 0.32, 0.8),
+                      (0.045, 0.045, 0.065), col, m["arcane_emerald"] if si % 2 == 0 else m["arcane_blue"], smooth=False, sub=1)
+        sparks.append((sp, ang, si))
+    return {"orb": orb, "halo": orb_ring, "pool": pool, "sparks": sparks}
 
 
+def animate_magic_well(rig, phase):
+    th = phase * math.tau
+    rig["orb"].location.z = 1.18 + 0.08 * math.sin(th)
+    rig["orb"].rotation_euler = Euler((0.25 * math.sin(th), 0.20 * math.cos(th), th))
+    rig["halo"].location.z = 1.18 + 0.08 * math.sin(th)
+    rig["halo"].rotation_euler = Euler((math.radians(24) * math.sin(th), math.radians(24) * math.cos(th), -th))
+    rig["pool"].location.z = 0.48 + 0.025 * math.sin(th * 2.0)
+    for sp, ang, si in rig["sparks"]:
+        t = (phase + si / 8.0) % 1.0
+        a = ang + th
+        r = 0.34 * (1.0 - 0.35 * t)
+        z = 0.56 + t * 0.92
+        sp.location = (math.cos(a) * r, math.sin(a) * r, z)
+        sc = 0.045 * math.sin(t * math.pi)
+        sp.scale = (sc, sc, sc * 1.4)
+
+
+# ---------------------------------------------------------------------------
+# RENDERING & SPRITESHEET ASSEMBLY
+# ---------------------------------------------------------------------------
 def render_static(scene, col, out_name, res_x, res_y, target_z):
     col.hide_render = False
     setup_iso_camera(scene, res_x, res_y, target=(0, 0, target_z), tile_px_w=64)
-    out_path = os.path.join(STRUCT_DIR, out_name)
-    scene.render.filepath = out_path
+    path = os.path.join(STRUCT_DIR, out_name)
+    scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
+    postprocess_sprite(path, saturation=1.20, contrast=1.12, warmth=1.05, sharpen_amount=0.48)
     col.hide_render = True
     anchor_y = int(round(res_y / 2.0 + target_z * math.cos(math.radians(30.0)) * (64.0 / math.sqrt(2.0))))
-    print(f"Rendered structure: {out_name} ({res_x}x{res_y}, anchor=({res_x//2},{anchor_y}))")
+    print(f"Rendered static structure: {out_name} ({res_x}x{res_y})")
     return {"file": out_name, "w": res_x, "h": res_y, "frames": 1, "anchor_x": res_x // 2, "anchor_y": anchor_y}
 
 
-def render_animated(scene, col, out_name, res_x, res_y, target_z, frames, update_fn, fps=6.0):
+def render_animated(scene, col, out_name, res_x, res_y, target_z, nframes, fps, anim_fn):
     col.hide_render = False
     setup_iso_camera(scene, res_x, res_y, target=(0, 0, target_z), tile_px_w=64)
-    sheet = Image.new("RGBA", (res_x * frames, res_y), (0, 0, 0, 0))
-    tmp = "/tmp/coh_struct_fr.png"
-    for f in range(frames):
-        update_fn(f, frames)
+    sheet = Image.new("RGBA", (res_x * nframes, res_y), (0, 0, 0, 0))
+    tmp = "/tmp/coh_struct_frame.png"
+    for fi in range(nframes):
+        phase = fi / float(nframes)
+        anim_fn(phase)
         bpy.context.view_layer.update()
         scene.render.filepath = tmp
         bpy.ops.render.render(write_still=True)
+        postprocess_sprite(tmp, saturation=1.22, contrast=1.12, warmth=1.05, sharpen_amount=0.48)
         fr = Image.open(tmp).convert("RGBA")
-        sheet.paste(fr, (f * res_x, 0))
+        sheet.paste(fr, (fi * res_x, 0))
     out_path = os.path.join(STRUCT_DIR, out_name)
     sheet.save(out_path, optimize=True)
     col.hide_render = True
     anchor_y = int(round(res_y / 2.0 + target_z * math.cos(math.radians(30.0)) * (64.0 / math.sqrt(2.0))))
-    print(f"Rendered animated structure: {out_name} ({res_x}x{res_y} x{frames}, anchor=({res_x//2},{anchor_y}))")
-    return {"file": out_name, "w": res_x, "h": res_y, "frames": frames, "fps": fps, "anchor_x": res_x // 2, "anchor_y": anchor_y}
+    print(f"Rendered {nframes}-frame structure sheet: {out_name} ({sheet.size[0]}x{sheet.size[1]} @ {fps}fps)")
+    return {"file": out_name, "w": res_x, "h": res_y, "frames": nframes, "fps": fps, "anchor_x": res_x // 2, "anchor_y": anchor_y}
 
 
 def main():
     scene = clear_scene()
     setup_uniform_lighting(scene)
     create_shadow_catcher(size=24.0, z=0.0)
-    scene.cycles.samples = 24
-    m = make_mats()
+    scene.cycles.samples = 22
+    m = make_struct_mats()
 
+    names = ["Castle", "Windmill", "Fountain", "Cemetery", "GoldMine", "FairyRing", "MagicWell"]
     cols = {}
-    for name in ["Castle", "Windmill", "Fountain", "Cemetery", "GoldMine", "FairyRing", "MagicWell"]:
-        c = bpy.data.collections.new(name)
+    for n in names:
+        c = bpy.data.collections.new(n)
         scene.collection.children.link(c)
-        cols[name] = c
+        cols[n] = c
 
     build_castle(cols["Castle"], m)
-    wm_hub = build_windmill(cols["Windmill"], m)
-    fnt_jet, fnt_drops, fnt_w1, fnt_w2 = build_fountain(cols["Fountain"], m)
+    mill_rig = build_windmill(cols["Windmill"], m)
+    fnt_rig = build_fountain(cols["Fountain"], m)
     build_cemetery(cols["Cemetery"], m)
     build_gold_mine(cols["GoldMine"], m)
-    fairy_disc, fairy_sparks = build_fairy_ring(cols["FairyRing"], m)
-    well_orb, well_ring, well_water = build_magic_well(cols["MagicWell"], m)
+    fae_rig = build_fairy_ring(cols["FairyRing"], m)
+    well_rig = build_magic_well(cols["MagicWell"], m)
 
-    # Save complete editable structures.blend before hiding/rendering!
     save_blend("structures.blend")
 
     for c in cols.values():
         c.hide_render = True
 
     meta = {}
-    meta["castle"] = render_static(scene, cols["Castle"], "castle.png", 460, 336, target_z=0.55)
+    meta["castle"] = render_static(scene, cols["Castle"], "castle.png", 472, 344, 0.72)
 
-    def anim_windmill(f, n):
-        wm_hub.rotation_euler = Euler((math.radians(f * (90.0 / n)), 0, 0), 'XYZ')
-    meta["windmill"] = render_animated(scene, cols["Windmill"], "windmill_sheet.png", 208, 200, target_z=0.95, frames=4, update_fn=anim_windmill, fps=6.0)
+    # 16 SMOOTH FRAMES for Windmill (exact 90-deg seamless 4-blade rotation!)
+    def anim_mill(p):
+        # Hub faces SE (+1,-1): rotate smoothly around local X axis by 90 deg over 16 frames!
+        mill_rig["hub"].rotation_euler = Euler((p * math.pi * 0.5, 0.0, math.radians(-45.0)), 'XYZ')
 
-    def anim_fountain(f, n):
-        ph = 2 * math.pi * f / n
-        fnt_jet.scale = Vector((1.0 + 0.12 * math.sin(ph), 1.0 + 0.12 * math.cos(ph), 0.92 + 0.18 * math.sin(ph)))
-        for idx, (d, ang) in enumerate(fnt_drops):
-            t = ((f / n) + (idx % 2) * 0.5) % 1.0
-            r = 0.14 + t * 0.34
-            z = 1.48 - 0.72 * (t * t)
-            d.location = Vector((r * math.cos(ang), r * math.sin(ang), z))
-    meta["fountain"] = render_animated(scene, cols["Fountain"], "fountain_sheet.png", 184, 160, target_z=0.60, frames=4, update_fn=anim_fountain, fps=7.0)
-
-    meta["cemetery"] = render_static(scene, cols["Cemetery"], "cemetery.png", 256, 192, target_z=0.45)
-    meta["gold_mine"] = render_static(scene, cols["GoldMine"], "gold_mine.png", 220, 196, target_z=0.78)
-
-    def anim_fairy(f, n):
-        ph = 2 * math.pi * f / n
-        fairy_disc.scale = Vector((1.0 + 0.08 * math.sin(ph), 1.0 + 0.08 * math.sin(ph), 1.0))
-        for idx, (sp, ang, r) in enumerate(fairy_sparks):
-            a = ang + ph * 0.5
-            z = 0.14 + 0.36 * (((f / n) + idx * 0.17) % 1.0)
-            s = 0.032 + 0.025 * math.sin(ph + idx)
-            sp.location = Vector((r * math.cos(a), r * math.sin(a), z))
-            sp.scale = Vector((s, s, s))
-    meta["fairy_ring"] = render_animated(scene, cols["FairyRing"], "fairy_ring_sheet.png", 176, 136, target_z=0.35, frames=4, update_fn=anim_fairy, fps=6.0)
-
-    def anim_well(f, n):
-        ph = 2 * math.pi * f / n
-        well_orb.location = Vector((0, 0, 1.24 + 0.06 * math.sin(ph)))
-        well_ring.rotation_euler = Euler((math.radians(90), 0, ph), 'XYZ')
-    meta["magic_well"] = render_animated(scene, cols["MagicWell"], "magic_well_sheet.png", 128, 156, target_z=0.72, frames=4, update_fn=anim_well, fps=6.0)
+    meta["windmill"] = render_animated(scene, cols["Windmill"], "windmill_sheet.png", 216, 208, 0.96, 16, 14.0, anim_mill)
+    meta["fountain"] = render_animated(scene, cols["Fountain"], "fountain_sheet.png", 188, 164, 0.62, 16, 14.0, lambda p: animate_fountain(fnt_rig, p))
+    meta["cemetery"] = render_static(scene, cols["Cemetery"], "cemetery.png", 260, 196, 0.44)
+    meta["gold_mine"] = render_static(scene, cols["GoldMine"], "gold_mine.png", 224, 204, 0.88)
+    meta["fairy_ring"] = render_animated(scene, cols["FairyRing"], "fairy_ring_sheet.png", 180, 140, 0.34, 16, 12.0, lambda p: animate_fairy_ring(fae_rig, p))
+    meta["magic_well"] = render_animated(scene, cols["MagicWell"], "magic_well_sheet.png", 136, 164, 0.80, 16, 14.0, lambda p: animate_magic_well(well_rig, p))
 
     with open(os.path.join(STRUCT_DIR, "structures_meta.json"), "w") as fp:
         json.dump(meta, fp, indent=2)
-    print("ALL 3D STRUCTURES RENDERED SUCCESSFULLY!")
+
+    print("ALL REDESIGNED STRUCTURES & 16-FRAME ANIMATIONS COMPLETE!")
 
 
 if __name__ == "__main__":
