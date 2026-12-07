@@ -70,5 +70,29 @@
     "attack": 11, "defense": 10, "min_dmg": 6, "max_dmg": 11, "hp": 48, "speed": 7, "initiative": 8,
     "abilities": ["magic_resist"], "cost": 520, "xp": 110, "gold_drop": 0,
     "desc": "A radiant white hart whose antlers catch the first light of day, called forth in the Hart Glade. Magic Resistance: spell damage is halved. (Placeholder art: warm-tinted unicorn model.)"
+  },
+  "glimmer_wisp": {
+    "name": "Glimmerwood Wisp", "tier": 1, "sprite": "glimmer_wisp", "tint": null,
+    "attack": 3, "defense": 3, "min_dmg": 1, "max_dmg": 2, "hp": 5, "speed": 6, "initiative": 7,
+    "abilities": ["flying"], "cost": 40, "xp": 7, "gold_drop": 10,
+    "desc": "Curious motes of meadow-light that drift between the oaks of the Crown Isles. Flying: crosses obstacles and strikes from the air."
+  },
+  "greymane_wolf": {
+    "name": "Greymane Wolf", "tier": 2, "sprite": "greymane_wolf", "tint": null,
+    "attack": 5, "defense": 4, "min_dmg": 2, "max_dmg": 4, "hp": 11, "speed": 7, "initiative": 8,
+    "abilities": ["double_strike"], "cost": 85, "xp": 16, "gold_drop": 18,
+    "desc": "Frost-pelted pack hunters of the northern downs. Double Strike: bites twice per attack."
+  },
+  "thornback_boar": {
+    "name": "Thornback Boar", "tier": 3, "sprite": "thornback_boar", "tint": null,
+    "attack": 7, "defense": 6, "min_dmg": 4, "max_dmg": 7, "hp": 26, "speed": 5, "initiative": 5,
+    "abilities": ["braced"], "cost": 170, "xp": 38, "gold_drop": 34,
+    "desc": "A boar as heavy as a cart, its spine crowned in bone thorns. Braced Tusks: retaliates against every melee attack, not just the first."
+  },
+  "rockhide_golem": {
+    "name": "Rockhide Golem", "tier": 4, "sprite": "rockhide_golem", "tint": null,
+    "attack": 9, "defense": 12, "min_dmg": 6, "max_dmg": 10, "hp": 55, "speed": 3, "initiative": 3,
+    "abilities": ["magic_resist"], "cost": 300, "xp": 80, "gold_drop": 60,
+    "desc": "A hill given purpose by a forgotten rune. Magic Resistance: spell damage is halved."
   }
 }

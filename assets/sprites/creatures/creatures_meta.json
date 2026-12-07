@@ -70,5 +70,41 @@
     "anchor_x": 50,
     "anchor_y": 81,
     "fps": 8.0
+  },
+  "glimmer_wisp": {
+    "file": "glimmer_wisp_sheet.png",
+    "w": 112,
+    "h": 110,
+    "frames": 12,
+    "anchor_x": 56,
+    "anchor_y": 88,
+    "fps": 8.0
+  },
+  "thornback_boar": {
+    "file": "thornback_boar_sheet.png",
+    "w": 140,
+    "h": 110,
+    "frames": 12,
+    "anchor_x": 70,
+    "anchor_y": 88,
+    "fps": 8.0
+  },
+  "rockhide_golem": {
+    "file": "rockhide_golem_sheet.png",
+    "w": 132,
+    "h": 140,
+    "frames": 12,
+    "anchor_x": 66,
+    "anchor_y": 121,
+    "fps": 8.0
+  },
+  "greymane_wolf": {
+    "file": "greymane_wolf_sheet.png",
+    "w": 120,
+    "h": 104,
+    "frames": 12,
+    "anchor_x": 60,
+    "anchor_y": 72,
+    "fps": 8.0
   }
 }

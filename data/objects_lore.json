@@ -259,5 +259,77 @@
     "category": "Artifact Cache",
     "lore": "A moss-streaked plinth of the old Warden-Lords bearing an azure reliquary sealed with a rose-gem clasp. A pale light rises from it day and night; whatever sleeps inside is waiting for a worthy bearer.",
     "visit_text": "The rose-gem clasp parts at your touch and the reliquary swings open in a wash of light."
+  },
+  "creature_glimmer_wisp": {
+    "name": "Glimmerwood Wisp",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A drifting orb of teal light with leaf-shaped wings and a comet tail of meadow-glow.",
+    "visit_text": "A drifting orb of teal light with leaf-shaped wings and a comet tail of meadow-glow."
+  },
+  "creature_greymane_wolf": {
+    "name": "Greymane Wolf",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A frost-grey wolf with a pale mane, hunting in tight, silent packs.",
+    "visit_text": "A frost-grey wolf with a pale mane, hunting in tight, silent packs."
+  },
+  "creature_thornback_boar": {
+    "name": "Thornback Boar",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A bristling brown boar with a ridge of bone thorns and tusks like drawn daggers.",
+    "visit_text": "A bristling brown boar with a ridge of bone thorns and tusks like drawn daggers."
+  },
+  "creature_rockhide_golem": {
+    "name": "Rockhide Golem",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A hulking giant of mossy stone whose amber eyes burn with an ancient rune.",
+    "visit_text": "A hulking giant of mossy stone whose amber eyes burn with an ancient rune."
+  },
+  "drill_yard": {
+    "name": "Warden's Drill Yard",
+    "category": "Training Ground",
+    "lore": "Straw dummies, a weapon rack and a weathered banner: veteran wardens teach any rider who asks.",
+    "visit_text": "The old drillmaster puts you through a dawn-to-dusk regimen of cuts, parries and charges. Your skill at arms grows (+1 Attack)!"
+  },
+  "bulwark_monument": {
+    "name": "Shieldwall Monument",
+    "category": "Monument",
+    "lore": "A tall stone slab carved with an enormous kite shield, raised in memory of a line that never broke.",
+    "visit_text": "You lay your hand on the carved shield and feel the stubbornness of a thousand last stands. (+1 Defense)!"
+  },
+  "observatory": {
+    "name": "Starwatch Observatory",
+    "category": "Scholar's Tower",
+    "lore": "A round tower topped with a brass dome and a long telescope, left open to the sky.",
+    "visit_text": "The hermit astronomer shows you the courses of the stars and the old charts of mana tides. Your learning deepens (+1 Knowledge)!"
+  },
+  "archer_lodge": {
+    "name": "Marchwarden Lodge",
+    "category": "Dwelling",
+    "lore": "A timber lodge with an archery butt, hung with green cloaks and quivers. Marchwarden Archers are mustered here every week.",
+    "visit_text": "The lodge-keeper greets you and points out the archers waiting in the yard."
+  },
+  "griffin_aerie": {
+    "name": "Skyrider Aerie",
+    "category": "Dwelling",
+    "lore": "A stone eyrie on a crag, nests of woven branches and the long shadow of wings. Skyrider Griffins roost here.",
+    "visit_text": "The aerie-master whistles and a griffin drops from the crag to look you over."
+  },
+  "waystone": {
+    "name": "Pathmaker's Waystone",
+    "category": "Teleporter",
+    "lore": "A standing stone engraved with a spiral and ringed in pale light. Its twin stands far away; step through one and you emerge from the other.",
+    "visit_text": "The runes flare as you touch the stone, the world folds, and you step out beside its twin."
+  },
+  "trading_post": {
+    "name": "Wayfarer's Trading Post",
+    "category": "Marketplace",
+    "lore": "A canvas-roofed stall piled with crates, barrels and scales, run by a famously patient merchant who buys and sells every kingdom resource.",
+    "visit_text": "The merchant spreads out her scales and names her prices."
+  },
+  "merchant_wagon": {
+    "name": "Abandoned Merchant Wagon",
+    "category": "Treasure",
+    "lore": "A tilted covered wagon with a broken wheel. Whoever owned it left in a hurry, and left something behind.",
+    "visit_text": "You search the wagon's tarp and the false bottom under the driver's seat."
   }
 }
