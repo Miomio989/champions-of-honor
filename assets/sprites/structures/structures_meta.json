@@ -203,5 +203,35 @@
     "anchor_y": 136,
     "flag_x": 0,
     "flag_y": 90
+  },
+  "scholar_tower": {
+    "file": "scholar_tower.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": -30,
+    "flag_y": 110
+  },
+  "stables": {
+    "file": "stables.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": -40,
+    "flag_y": 90
+  },
+  "war_memorial": {
+    "file": "war_memorial.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": -20,
+    "flag_y": 90
   }
 }

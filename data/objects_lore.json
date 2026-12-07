@@ -331,5 +331,47 @@
     "category": "Treasure",
     "lore": "A tilted covered wagon with a broken wheel. Whoever owned it left in a hurry, and left something behind.",
     "visit_text": "You search the wagon's tarp and the false bottom under the driver's seat."
+  },
+  "creature_bramble_treant": {
+    "name": "Bramble Treant",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A hunched oak-spirit in a cloak of briars; amber light gutters behind its hollow eyes.",
+    "visit_text": "A hunched oak-spirit in a cloak of briars; amber light gutters behind its hollow eyes."
+  },
+  "creature_cinder_hound": {
+    "name": "Cinder Hound",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A charcoal-coated hound whose fur glows at the seams like a banked fire.",
+    "visit_text": "A charcoal-coated hound whose fur glows at the seams like a banked fire."
+  },
+  "creature_dusk_harrier": {
+    "name": "Dusk Harrier",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "An indigo raptor with a golden crest, circling high where the light turns violet.",
+    "visit_text": "An indigo raptor with a golden crest, circling high where the light turns violet."
+  },
+  "creature_sunbaked_colossus": {
+    "name": "Sunbaked Colossus",
+    "category": "Neutral Creature (no allegiance)",
+    "lore": "A walking cliff of red sandstone, turquoise fire pulsing in the runes on its chest.",
+    "visit_text": "A walking cliff of red sandstone, turquoise fire pulsing in the runes on its chest."
+  },
+  "scholar_tower": {
+    "name": "Scholar's Tower",
+    "category": "Learning",
+    "lore": "A violet-stone tower where the Realm's wandering scholars catalogue the world. Their tomes drift between the windows on warm air.",
+    "visit_text": "A scholar in ink-stained robes presses a tome into your hands: 'Read this by lamplight, Champion, and tell me it did not change you.'"
+  },
+  "stables": {
+    "name": "Wayfarer's Stables",
+    "category": "Boost",
+    "lore": "A long timber stable kept by the Marchwarden riders for any banner that needs fresh horses. The grooms ask only that you bring them back, or at least write.",
+    "visit_text": "The grooms lead out rested, well-shod horses. Your company covers more road today than it has any right to."
+  },
+  "war_memorial": {
+    "name": "Warriors' Barrow",
+    "category": "Experience",
+    "lore": "A grassy barrow ringed with pennant spears, raised over the fallen of a forgotten war. A knight's helm rests on the cairn above the door.",
+    "visit_text": "You walk the ring of spears and read the names carved at the door. The old war's lessons settle into you like armour."
   }
 }

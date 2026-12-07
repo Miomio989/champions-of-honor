@@ -55,6 +55,9 @@ CREATURE_BIOMES = {
     "dune_brute": ("desert",), "prism_unicorn": ("desert", "meadow"),
     "glimmer_wisp": ("meadow",), "greymane_wolf": ("meadow",), "thornback_boar": ("meadow",),
     "rockhide_golem": ("meadow", "desert"),
+    # v0.10
+    "bramble_treant": ("meadow",), "cinder_hound": ("desert",), "dusk_harrier": ("meadow", "desert"),
+    "sunbaked_colossus": ("desert", "meadow"),
 }
 
 _CR = None
@@ -144,6 +147,9 @@ FOOTPRINTS = {
     "archer_lodge": _b2(0.35, 0.35, 0.45),
     "griffin_aerie": _b2(0.35, 0.35, 0.5),
     "trading_post": _b2(0.35, 0.35, 0.45),
+    "scholar_tower": _b2(0.35, 0.35, 0.5),
+    "stables": _b2(0.35, 0.35, 0.45),
+    "war_memorial": _b2(0.35, 0.35, 0.45),
     "waystone": ("structures", lambda x, y: (float(x), y + 0.2, [(x, y)], [(x, y + 1)], 0.35)),
 }
 LEGACY_ARTIFACT_SPRITES = {"lionheart_cuirass": "golden_armor", "resolve_plate": "plate_cuirass",
@@ -156,7 +162,7 @@ DWELLINGS = {   # obj_type -> (creature, weekly growth)
 }
 ROAD_TYPES = ("gold_mine", "sawmill", "sulfur_pit", "gem_quarry", "crystal_cavern", "windmill", "fountain", "fairy_ring",
               "magic_well", "archer_lodge", "griffin_aerie", "nomad_manor", "trading_post", "waystone", "drill_yard",
-              "observatory", "bulwark_monument", "cemetery")
+              "observatory", "bulwark_monument", "cemetery", "scholar_tower", "stables", "war_memorial")
 
 # value of the reward behind a guard (a multiplier of ZONE_BUDGET)
 WEIGHT = {"mine": 1.0, "gold_mine": 1.15, "dwelling": 0.9, "stat": 1.0, "common": 0.9, "rare": 1.3, "relic": 1.8,
@@ -565,6 +571,7 @@ class _Builder:
         self.place("sawmill", 0, spacing=4, must=True)
         self.place("gold_mine", 0, weight=WEIGHT["gold_mine"], payload={"daily_gold": 1000}, spacing=4, must=True)
         self.place("archer_lodge", 0, weight=WEIGHT["dwelling"], payload={"recruit": "marchwarden_archer", "available": 6, "weekly": 6}, spacing=4, must=True)
+        self.place("stables", 0, spacing=4, must=True)
         self.place("trading_post", 0, spacing=4)
         self.place("magic_well" if self.biome == "desert" else "windmill", 0, spacing=4)
         self.place("fountain", 0, spacing=4)
@@ -590,6 +597,10 @@ class _Builder:
         self.place("drill_yard", 1, weight=WEIGHT["stat"], payload={"stat": "attack"}, spacing=4)
         for _ in range(self.n_of(2)):
             artifact_obj(1, "common" if rng.random() < 0.6 else "rare")
+        self.place("scholar_tower", 1, weight=WEIGHT["stat"], spacing=4)
+        self.place("war_memorial", 1, weight=WEIGHT["shrine"] * 1.1, spacing=4)
+        if self.scale >= 1.5:
+            self.place("stables", 1, spacing=5)
         self.place("magic_well", 1, spacing=4)
         self.place("fairy_ring", 1, weight=WEIGHT["shrine"] * 0.5, spacing=4)
         self.place("cauldron", 1, weight=WEIGHT["shrine"], payload={"spell_power": 1}, spacing=3, road=False)
@@ -610,6 +621,9 @@ class _Builder:
         self.place("crystal_cavern", 2, weight=WEIGHT["mine"], spacing=4)
         if self.scale >= 1.0:
             self.place("sulfur_pit", 2, weight=WEIGHT["mine"], spacing=4)
+        if self.scale >= 1.0:
+            self.place("scholar_tower", 2, weight=WEIGHT["stat"], spacing=4)
+        self.place("war_memorial", 2, weight=WEIGHT["shrine"] * 1.3, spacing=4)
         self.place("bulwark_monument", 2, weight=WEIGHT["stat"], payload={"stat": "defense"}, spacing=4)
         self.place("observatory", 2, weight=WEIGHT["stat"], payload={"stat": "knowledge"}, spacing=4)
         if self.scale >= 1.0:
@@ -875,6 +889,17 @@ class _Builder:
             cur = prev[cur]
         return removed
 
+    def prune_orphans(self):
+        """Waystones are only useful in pairs: if repair dropped one, its twin is removed too."""
+        ids = {o.obj_id for o in self.gm.objects}
+        for o in list(self.gm.objects):
+            if o.obj_type == "waystone" and o.payload.get("pair") not in ids:
+                self.remove_object(o)
+        # a guard whose prize was dropped would stand around for nothing: keep it only as a roaming stack
+        for o in self.gm.objects:
+            if o.payload.get("guard") and o.payload["guard"] not in ids:
+                o.payload.pop("guard")
+
     def remove_object(self, o):
         if o in self.gm.objects:
             self.gm.objects.remove(o)
@@ -946,6 +971,7 @@ def _generate(gm, spec, orig):
     b.make_roads()
     b.make_nature()
     b.repair()
+    b.prune_orphans()
     gm.rebuild_index()
     gm.hero_start = b.start
     gm.hero_start_dir = "E"

@@ -106,5 +106,41 @@
     "anchor_x": 60,
     "anchor_y": 72,
     "fps": 8.0
+  },
+  "bramble_treant": {
+    "file": "bramble_treant_sheet.png",
+    "w": 140,
+    "h": 128,
+    "frames": 12,
+    "anchor_x": 70,
+    "anchor_y": 113,
+    "fps": 8.0
+  },
+  "cinder_hound": {
+    "file": "cinder_hound_sheet.png",
+    "w": 120,
+    "h": 104,
+    "frames": 12,
+    "anchor_x": 60,
+    "anchor_y": 72,
+    "fps": 8.0
+  },
+  "dusk_harrier": {
+    "file": "dusk_harrier_sheet.png",
+    "w": 130,
+    "h": 120,
+    "frames": 12,
+    "anchor_x": 65,
+    "anchor_y": 84,
+    "fps": 8.0
+  },
+  "sunbaked_colossus": {
+    "file": "sunbaked_colossus_sheet.png",
+    "w": 132,
+    "h": 140,
+    "frames": 12,
+    "anchor_x": 66,
+    "anchor_y": 121,
+    "fps": 8.0
   }
 }

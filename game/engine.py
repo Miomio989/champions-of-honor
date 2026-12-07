@@ -401,7 +401,7 @@ class ChampionsEngine:
         mine_inc = mineslib.mine_income(self.game_map.objects)
         daily_gold += mine_inc["gold"]
         for obj in self.game_map.objects:
-            if new_week and obj.obj_type in ("windmill", "fountain", "fairy_ring", "magic_well"):
+            if new_week and obj.obj_type in ("windmill", "fountain", "fairy_ring", "magic_well", "stables"):
                 obj.visited = False
             if new_week and "weekly" in obj.payload:
                 obj.payload["available"] = min(obj.payload["weekly"] * 3, obj.payload.get("available", 0) + obj.payload["weekly"])
@@ -625,6 +625,9 @@ class ChampionsEngine:
         if obj.obj_type == "waystone":
             self._use_waystone(obj, title, visit_txt)
             return
+        if obj.obj_type in ("scholar_tower", "stables", "war_memorial"):
+            self._visit_v10_building(obj, tile, title, visit_txt)
+            return
         if obj.obj_type == "trading_post":
             self.hero.stop_movement()
             self.audio.play_sfx("ui_click")
@@ -756,6 +759,56 @@ class ChampionsEngine:
         else:
             self.audio.play_sfx("ui_click")
             self.ui.open_info_modal(title, f"{self.hero.name} has already learned all this place can teach. Its lessons are given once.", "Already Visited")
+
+    STABLES_BONUS = 300
+    MEMORIAL_XP = (900, 2000, 4000)
+
+    def _visit_v10_building(self, obj, tile, title, visit_txt):
+        """v0.10 buildings: Scholar's Tower (a free Discipline lesson), Wayfarer's Stables (weekly movement) and
+        Warriors' Barrow (experience).  Each gives its gift once (the Stables once per week)."""
+        self.hero.stop_movement()
+        done_txt = f"{self.hero.name} has already received everything this place can give."
+        if obj.obj_type == "scholar_tower":
+            if obj.visited:
+                self.audio.play_sfx("ui_click")
+                self.ui.open_info_modal(title, "The scholars bow politely, but every lesson they had to give has been given.", "Already Visited")
+                return
+            choice = skilllib.offer(self.hero.skills, obj.obj_id, 1)
+            if not choice:
+                self.audio.play_sfx("ui_click")
+                self.ui.open_info_modal(title, "The scholars smile: there is nothing left that they could teach a master of every Discipline.", "Nothing to Learn")
+                return
+            key = choice[0]
+            rank = skilllib.learn(self.hero.skills, key)
+            if key == "arcana":
+                self.hero.mana += 10
+            obj.visited = True
+            self.audio.play_sfx("shrine_magic")
+            self.renderer.add_floater(f"{skilllib.skill_name(key)}: {skilllib.rank_name(rank)}!", tile[0], tile[1], (182, 232, 255))
+            self.ui.open_info_modal(title, visit_txt, f"{skilllib.skill_name(key)} -> {skilllib.rank_name(rank)}")
+        elif obj.obj_type == "stables":
+            if obj.visited:
+                self.audio.play_sfx("ui_click")
+                self.ui.open_info_modal(title, "The grooms have no fresh mounts left until next week's caravan arrives.", "Already Visited")
+                return
+            obj.visited = True
+            self.hero.mp = max(self.hero.mp, 0) + self.STABLES_BONUS
+            self.audio.play_sfx("hoof_step")
+            self.renderer.add_floater(f"+{self.STABLES_BONUS} Movement", tile[0], tile[1], (200, 255, 200))
+            self.ui.open_info_modal(title, visit_txt, f"+{self.STABLES_BONUS} Movement today (weekly)")
+            if self.preview_path:
+                self.preview_costs = compute_path_costs(self.game_map, (self.hero.gx, self.hero.gy), self.preview_path)
+        else:
+            if obj.visited:
+                self.audio.play_sfx("ui_click")
+                self.ui.open_info_modal(title, "Only pennants snap in the wind. The barrow has given up its glory already.", "Already Visited")
+                return
+            xp = int(obj.payload.get("xp", self.MEMORIAL_XP[max(0, min(2, int(obj.payload.get("zone", 1))))]))
+            obj.visited = True
+            leveled = self.hero.gain_xp(xp)
+            self.audio.play_sfx("shrine_magic")
+            self.renderer.add_floater(f"+{xp:,} XP!", tile[0], tile[1], (160, 232, 255))
+            self.ui.open_info_modal(title, visit_txt, f"+{xp:,} Experience" + (f"  -  Level {self.hero.level}!" if leveled else ""))
 
     def _use_waystone(self, obj, title, visit_txt):
         self.hero.stop_movement()
