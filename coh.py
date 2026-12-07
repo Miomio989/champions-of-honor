@@ -39,6 +39,39 @@ def main():
     stage = "desert" if ("--stage" in sys.argv and "desert" in sys.argv) else "valenhold"
     engine = ChampionsEngine(start_res=start_res, stage=stage)
 
+    if "--render-combat-previews" in sys.argv:
+        # Headless v0.04 battle screenshots for ./visuals-preview (deterministic seeds)
+        import pygame as _pg
+        from game.combat import Battle
+        from game.combat_ui import CombatScreen
+        from game.hero import Hero
+        out_dir = os.path.join(ROOT_DIR, "visuals-preview")
+        shots = [
+            ("combat_sunscorch_dunes.png", "desert", [("levy_spearman", 14), ("nomad_spearman", 6), ("dune_jackal", 5)],
+             [("dune_brute", 3), ("sand_squid", 6), ("carrion_vulture", 5)], 7, 40),
+            ("combat_valenhold_meadow.png", "meadow", [("levy_spearman", 20), ("nomad_spearman", 8)],
+             [("emerald_basilisk", 4), ("prism_unicorn", 2)], 11, 40),
+        ]
+        surf = _pg.Surface((1280, 720))
+        for fname, theme, mine, foes, seed, frames in shots:
+            hero = Hero()
+            hero.army = [list(u) for u in mine]
+            cs = CombatScreen(engine.assets, engine.audio, Battle(mine, foes, hero=hero, seed=seed, theme=theme), theme, "Neutral Host")
+            for _ in range(frames):
+                cs.update(0.05)
+            cs.mouse = (700, 330)
+            cs.render(surf)
+            _pg.image.save(surf, os.path.join(out_dir, fname))
+            print("Saved combat preview:", fname)
+        # Victory panel (a winnable skirmish)
+        hero = Hero()
+        cs = CombatScreen(engine.assets, engine.audio, Battle([("levy_spearman", 20), ("nomad_spearman", 8)], [("sand_imp", 12), ("dune_jackal", 4)], hero=hero, seed=3, theme="meadow"), "meadow", "Neutral Host")
+        cs.skip_to_end()
+        cs.render(surf)
+        _pg.image.save(surf, os.path.join(out_dir, "combat_result_panel.png"))
+        _pg.quit()
+        return
+
     # Optional headless verification & visuals-preview generator hook
     if "--render-previews" in sys.argv:
         out_stage = os.path.join(ROOT_DIR, "visuals-preview", "stage_valenhold_meadow.png")

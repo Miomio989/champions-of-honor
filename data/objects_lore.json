@@ -186,48 +186,48 @@
     "name": "Dunestalker Brute",
     "category": "Neutral Creature (no allegiance)",
     "lore": "A hulking, dull-witted brute that roams the dunes with a spiked club.",
-    "visit_text": "A hulking, dull-witted brute that roams the dunes with a spiked club. It watches you warily. (Combat is not implemented yet.)"
+    "visit_text": "A hulking, dull-witted brute that roams the dunes with a spiked club. It watches you warily."
   },
   "creature_sand_squid": {
     "name": "Sandsquid",
     "category": "Neutral Creature (no allegiance)",
     "lore": "A tentacled, stalk-eyed burrower that walks the sand on eight arms.",
-    "visit_text": "A tentacled, stalk-eyed burrower that walks the sand on eight arms. It watches you warily. (Combat is not implemented yet.)"
+    "visit_text": "A tentacled, stalk-eyed burrower that walks the sand on eight arms. It watches you warily."
   },
   "creature_dune_jackal": {
     "name": "Dune Jackal",
     "category": "Neutral Creature (no allegiance)",
     "lore": "A wiry grey desert jackal, bold when hungry and always hungry.",
-    "visit_text": "A wiry grey desert jackal, bold when hungry and always hungry. It watches you warily. (Combat is not implemented yet.)"
+    "visit_text": "A wiry grey desert jackal, bold when hungry and always hungry. It watches you warily."
   },
   "creature_carrion_vulture": {
     "name": "Carrion Vulture",
     "category": "Neutral Creature (no allegiance)",
     "lore": "A bald-headed scavenger that circles anything that stops moving.",
-    "visit_text": "A bald-headed scavenger that circles anything that stops moving. It watches you warily. (Combat is not implemented yet.)"
+    "visit_text": "A bald-headed scavenger that circles anything that stops moving. It watches you warily."
   },
   "creature_prism_unicorn": {
     "name": "Prism Unicorn",
     "category": "Neutral Creature (no allegiance)",
     "lore": "A white unicorn with a rainbow mane and tail, a rare mirage given flesh.",
-    "visit_text": "A white unicorn with a rainbow mane and tail, a rare mirage given flesh. It watches you warily. (Combat is not implemented yet.)"
+    "visit_text": "A white unicorn with a rainbow mane and tail, a rare mirage given flesh. It watches you warily."
   },
   "creature_emerald_basilisk": {
     "name": "Emerald Basilisk",
     "category": "Neutral Creature (no allegiance)",
     "lore": "A crested green lizard whose stare is said to turn sand to glass.",
-    "visit_text": "A crested green lizard whose stare is said to turn sand to glass. It watches you warily. (Combat is not implemented yet.)"
+    "visit_text": "A crested green lizard whose stare is said to turn sand to glass. It watches you warily."
   },
   "creature_nomad_spearman": {
     "name": "Nomad Spearman",
     "category": "Neutral Creature (no allegiance)",
     "lore": "A turbaned desert warrior armed with a long spear and a bronze buckler.",
-    "visit_text": "A turbaned desert warrior armed with a long spear and a bronze buckler. It watches you warily. (Combat is not implemented yet.)"
+    "visit_text": "A turbaned desert warrior armed with a long spear and a bronze buckler. It watches you warily."
   },
   "creature_sand_imp": {
     "name": "Sand Imp",
     "category": "Neutral Creature (no allegiance)",
     "lore": "A mischievous red imp with bat wings and a golden trident.",
-    "visit_text": "A mischievous red imp with bat wings and a golden trident. It watches you warily. (Combat is not implemented yet.)"
+    "visit_text": "A mischievous red imp with bat wings and a golden trident. It watches you warily."
   }
 }

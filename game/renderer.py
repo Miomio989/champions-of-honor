@@ -180,6 +180,8 @@ class WorldRenderer:
                 if dy + fr.get_height() < viewport_rect.y or dy > viewport_rect.bottom:
                     continue
                 surface.blit(fr, (dx, dy))
+                if ent.obj_type.startswith("creature_") and ent.payload.get("count"):
+                    self._draw_stack_badge(surface, ox + int(wx), oy + int(wy), ent.payload["count"])
                 # If Gold Mine is claimed, fly our Royal Blue banner proudly atop it!
                 if ent.claimed and "flag_blue" in self.assets.ui:
                     flag = self.assets.ui["flag_blue"]
@@ -229,6 +231,17 @@ class WorldRenderer:
                 surface.blit(tx, (sx, sy))
 
         surface.set_clip(prev_clip)
+
+    def _draw_stack_badge(self, surface, x, y, count):
+        """HoMM-style red-rimmed stack size plate under a neutral creature on the adventure map."""
+        if not hasattr(self, "_badge_font"):
+            self._badge_font = pygame.font.SysFont("dejavusans,verdana,arial,sans-serif", 12, bold=True)
+        txt = self._badge_font.render(str(count), True, (244, 234, 206))
+        rect = pygame.Rect(0, 0, max(24, txt.get_width() + 10), 17)
+        rect.center = (x + 20, y + 12)
+        pygame.draw.rect(surface, (22, 14, 10), rect, border_radius=4)
+        pygame.draw.rect(surface, (212, 62, 52), rect, 2, border_radius=4)
+        surface.blit(txt, (rect.centerx - txt.get_width() // 2, rect.centery - txt.get_height() // 2))
 
     def _draw_grid(self, surface, viewport_rect, game_map, ox, oy):
         col = (18, 22, 14)

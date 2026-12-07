@@ -19,11 +19,18 @@ from game.renderer import WorldRenderer
 from game.ui import GameUI
 from game.pathfinding import resolve_click_target, find_path, compute_path_costs
 from game.save_load import save_game, load_game
+from game.combat import Battle, load_creatures, estimate_threat, threat_label
+from game.combat_ui import CombatScreen, LW
 
 
 class ChampionsEngine:
     def __init__(self, start_res=RES_720P, stage="valenhold"):
         self.stage = stage
+        self.combat = None
+        self.combat_obj = None
+        self.pending_attack = None
+        self.preview_attack = None
+        self._threat_cache = {}
         pygame.init()
         pygame.display.set_caption(f"{GAME_TITLE} — {GAME_VERSION}")
         self.screen_size = start_res
@@ -35,6 +42,8 @@ class ChampionsEngine:
 
         self.audio = AudioManager()
         self.audio.init()
+        if stage != "valenhold":
+            self.audio.set_stage_playlist(stage)
 
         self.renderer = WorldRenderer(self.assets)
         self.ui = GameUI(self.assets, self.screen_size[0], self.screen_size[1])
@@ -61,6 +70,12 @@ class ChampionsEngine:
             "crystal": 2,
         }
         self.calendar = {"month": 1, "week": 1, "day": 1}
+        self.combat = None
+        self.combat_obj = None
+        self.pending_attack = None
+        self.preview_attack = None
+        self._threat_cache = {}
+        self._init_dwellings()
 
         # Path preview state (classic HoMM 2-click confirm)
         self.preview_goal = None
@@ -79,6 +94,189 @@ class ChampionsEngine:
     def set_stage(self, stage):
         self.stage = stage
         self.reset_world()
+        self.audio.set_stage_playlist(stage)
+
+    # ------------------------------------------------------------------ v0.04: dwellings
+    def _init_dwellings(self):
+        """Recruitment sites: weekly troop growth bought with gold (castle = levy, manor = nomads)."""
+        for o in self.game_map.objects:
+            if o.obj_type == "castle":
+                o.payload.update(recruit="levy_spearman", available=12, weekly=12)
+            elif o.obj_type == "nomad_manor":
+                o.payload.update(recruit="nomad_spearman", available=8, weekly=8)
+
+    def _visit_dwelling(self, obj, title, lore_txt):
+        self.hero.stop_movement()
+        if obj.obj_type == "castle":
+            self.hero.mana = min(self.hero.max_mana, self.hero.mana + 10)
+        ukey = obj.payload["recruit"]
+        cr = load_creatures()[ukey]
+        avail = int(obj.payload.get("available", 0))
+        cost = cr["cost"]
+        n = min(avail, self.resources["gold"] // cost)
+        self.audio.play_sfx("ui_click")
+        if avail <= 0:
+            self.ui.open_info_modal(title, f"{lore_txt} No {cr['name']} remain to be hired this week; more will arrive when the new week dawns.", "Recruitment")
+        elif n <= 0:
+            self.ui.open_info_modal(title, f"{lore_txt} {avail} {cr['name']} are ready, but you cannot afford even one ({cost} Gold each).", "Recruitment")
+        else:
+            self.ui.open_choice_modal(
+                title, f"{lore_txt} {avail} {cr['name']} stand ready to join your banner at {cost} Gold each.",
+                "Recruitment", [("recruit", f"Recruit {n} ({n * cost:,} Gold)"), ("ok", "Leave")],
+                kind="dwelling", obj_id=obj.obj_id)
+
+    def _recruit(self, obj_id):
+        obj = next((o for o in self.game_map.objects if o.obj_id == obj_id), None)
+        if obj is None:
+            return
+        ukey = obj.payload["recruit"]
+        cr = load_creatures()[ukey]
+        n = min(int(obj.payload.get("available", 0)), self.resources["gold"] // cr["cost"])
+        if n <= 0:
+            return
+        added = self.hero.add_troops(ukey, n)
+        if added <= 0:
+            self.audio.play_sfx("ui_denied")
+            self.ui.set_status("Your army is full (5 stacks) — no free slot for new troop types.", 4.0)
+            return
+        self.resources["gold"] -= n * cr["cost"]
+        obj.payload["available"] = int(obj.payload["available"]) - n
+        self.audio.play_sfx("pickup_gold")
+        self.renderer.add_floater(f"+{n} {cr['name']}", self.hero.gx, self.hero.gy, (160, 232, 255))
+        self.ui.set_status(f"Recruited {n} {cr['name']} for {n * cr['cost']:,} Gold.", 4.0)
+
+    # ------------------------------------------------------------------ v0.04: battles
+    @property
+    def theme_name(self):
+        return "desert" if self.stage == "desert" else "meadow"
+
+    def _creature_at(self, tile):
+        obj = self.game_map.blocked_map.get(tile)
+        if obj is not None and obj.obj_type.startswith("creature_") and not obj.collected:
+            return obj
+        return None
+
+    def _threat_for(self, obj):
+        key = (obj.obj_id, obj.payload["count"], tuple(map(tuple, self.hero.army)), self.hero.level,
+               self.hero.attack, self.hero.defense)
+        if key not in self._threat_cache:
+            p = estimate_threat(self.hero.army_units(), [(obj.payload["ukey"], obj.payload["count"])], self.hero)
+            self._threat_cache[key] = threat_label(p)
+        return self._threat_cache[key]
+
+    def _click_creature(self, obj):
+        h = self.hero
+        tx, ty = obj.blocked_tiles[0]
+        if max(abs(h.gx - tx), abs(h.gy - ty)) <= 1:
+            self._offer_battle(obj)
+            return
+        if self.preview_attack is obj and self.preview_path:
+            self._ride_preview()
+            return
+        best = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                c = (tx + dx, ty + dy)
+                if (dx or dy) and self.game_map.is_walkable(*c):
+                    p = find_path(self.game_map, (h.gx, h.gy), c)
+                    if p and (best is None or len(p) < len(best[1])):
+                        best = (c, p)
+        if best is None:
+            self.audio.play_sfx("ui_denied", 0.5)
+            self.ui.set_status("No navigable path to that creature.", 2.2)
+            return
+        self.audio.play_sfx("ui_click", 0.4)
+        self.preview_goal, self.preview_path = best
+        self.preview_costs = compute_path_costs(self.game_map, (h.gx, h.gy), best[1])
+        self.preview_attack = obj
+        name = load_creatures()[obj.payload["ukey"]]["name"]
+        self.ui.set_status(f"Click {name} again to ride up and attack (threat: {self._threat_for(obj)}).", 4.0)
+
+    def _ride_preview(self):
+        self.hero.start_path(self.preview_path)
+        self.pending_attack = self.preview_attack
+        self.preview_goal = None
+        self.preview_path = []
+        self.preview_costs = []
+        self.preview_attack = None
+
+    def _offer_battle(self, obj):
+        self.hero.stop_movement()
+        self.pending_attack = None
+        ukey, count = obj.payload["ukey"], obj.payload["count"]
+        cr = load_creatures()[ukey]
+        lore = self.assets.lore.get(obj.obj_type, {})
+        body = (f"{lore.get('lore', '')} {count} {cr['name']} bar the way. "
+                f"Threat assessment: {self._threat_for(obj)}.")
+        self.audio.play_sfx("ui_click")
+        self.ui.open_choice_modal(
+            f"{count} x {cr['name']}", body, "Hostile Neutral Creatures",
+            [("fight", "Fight!"), ("auto_fight", "Auto-Resolve"), ("leave", "Withdraw")],
+            kind="encounter", obj_id=obj.obj_id)
+
+    def _start_combat(self, obj_id, auto=False):
+        obj = next((o for o in self.game_map.objects if o.obj_id == obj_id), None)
+        if obj is None or obj.collected:
+            return
+        ukey, count = obj.payload["ukey"], obj.payload["count"]
+        cr = load_creatures()[ukey]
+        self.hero.stop_movement()
+        self.preview_path, self.preview_costs, self.preview_goal, self.preview_attack = [], [], None, None
+        battle = Battle(self.hero.army_units(), [(ukey, count)], hero=self.hero, theme=self.theme_name)
+        if auto:
+            battle.auto_resolve()
+            self._apply_battle_result(obj, battle.result())
+            return
+        self.combat = CombatScreen(self.assets, self.audio, battle, self.theme_name,
+                                   f"{count} {cr['name']}", seed_phase=self.elapsed)
+        self.combat_obj = obj
+        self.audio.start_battle_music()
+
+    def _end_combat(self):
+        res = self.combat.result
+        obj = self.combat_obj
+        self.combat = None
+        self.combat_obj = None
+        self.audio.end_battle_music()
+        self._apply_battle_result(obj, res)
+
+    def _apply_battle_result(self, obj, res):
+        h = self.hero
+        names = load_creatures()
+        h.set_army(res["troops"])
+        h.mana = res["mana"]
+        lines = []
+        if res["losses"]:
+            lines.append("Losses: " + ", ".join(f"{n} {names[u]['name']}" for u, n in res["losses"].items()) + ".")
+        if res["winner"] == "P":
+            obj.collected = True
+            self.game_map.rebuild_index()
+            self.resources["gold"] += res["gold"]
+            leveled = h.gain_xp(res["xp"])
+            self.renderer.add_floater(f"+{res['xp']:,} XP  +{res['gold']:,} Gold", h.gx, h.gy, (255, 232, 130))
+            lines.insert(0, f"The {names[obj.payload['ukey']]['name']} are routed! You gain {res['xp']:,} Experience and loot {res['gold']:,} Gold.")
+            if not res["hero_alive"]:
+                h.mp = 0
+                h.mana = 0
+                h.wounded = True
+                lines.append("Sir Aldric was struck down in the melee: he is wounded and cannot ride or cast until the next dawn.")
+            if leveled:
+                lines.append(f"LEVEL UP! Sir Aldric reaches Level {h.level} (Attack {h.attack}, Defense {h.defense}, Power {h.spell_power}, Knowledge {h.knowledge}).")
+            self.audio.play_sfx("pickup_artifact", 0.6)
+            self.ui.open_info_modal("Victory!", " ".join(lines), "Battle Won")
+        else:
+            obj.payload["count"] = max(1, sum(n for _, n in res["enemy_left"]))
+            sx, sy = self.game_map.hero_start
+            h.gx, h.gy, h.vis_gx, h.vis_gy = sx, sy, float(sx), float(sy)
+            h.mp = 0
+            h.wounded = True
+            self._center_camera_on_hero()
+            head = "You sound the retreat." if res["fled"] else "Your host is broken."
+            lines.insert(0, f"{head} Sir Aldric withdraws to his starting camp to lick his wounds ({obj.payload['count']} foes remain).")
+            if not h.army_units():
+                lines.append("No troops survived: recruit more before challenging them again.")
+            self.ui.open_info_modal("Retreat" if res["fled"] else "Defeat", " ".join(lines), "Battle Lost")
+        self.ui.minimap_surf = None
 
     def _switch_stage(self):
         self.set_stage("desert" if self.stage == "valenhold" else "valenhold")
@@ -128,6 +326,7 @@ class ChampionsEngine:
                 self.calendar["month"] += 1
 
         self.hero.new_day()
+        self.hero.wounded = False
 
         # Daily claimed Gold Mine income
         daily_gold = 0
@@ -136,6 +335,8 @@ class ChampionsEngine:
                 daily_gold += int(obj.payload.get("daily_gold", 1000))
             if new_week and obj.obj_type in ("windmill", "fountain", "fairy_ring", "magic_well"):
                 obj.visited = False
+            if new_week and "weekly" in obj.payload:
+                obj.payload["available"] = min(obj.payload["weekly"] * 3, obj.payload.get("available", 0) + obj.payload["weekly"])
         if daily_gold > 0:
             self.resources["gold"] += daily_gold
             self.renderer.add_floater(f"+{daily_gold:,} Gold (Mine)", self.hero.gx, self.hero.gy, (255, 224, 72))
@@ -321,8 +522,13 @@ class ChampionsEngine:
                 self.ui.open_info_modal(title, "Only wind rustles through the wrought-iron gates. Nothing more remains inside the crypts.", "Already Searched")
             return
 
-        # 12. Castle Fortress Gate
-        if obj.obj_type in ("ziggurat", "crystal_tower", "nomad_manor", "sun_temple", "oasis"):
+        # 12a. Recruitment dwellings (Fortress of Valenhold / Nomad Manor)
+        if obj.obj_type in ("castle", "nomad_manor"):
+            self._visit_dwelling(obj, title, lore.get("lore", visit_txt))
+            return
+
+        # 12. Landmarks
+        if obj.obj_type in ("ziggurat", "crystal_tower", "sun_temple", "oasis"):
             self.hero.stop_movement()
             obj.visited = True
             self.audio.play_sfx("shrine_magic", 0.6)
@@ -337,8 +543,16 @@ class ChampionsEngine:
 
     def _handle_ui_action(self, action):
         self.audio.play_sfx("ui_click", 0.55)
-        if action == "ok":
+        if action == "ok" or action == "leave":
             self.ui.close_modal()
+        elif action in ("fight", "auto_fight"):
+            oid = self.ui.modal.get("obj_id")
+            self.ui.close_modal()
+            self._start_combat(oid, auto=(action == "auto_fight"))
+        elif action == "recruit":
+            oid = self.ui.modal.get("obj_id")
+            self.ui.close_modal()
+            self._recruit(oid)
         elif action == "chest_gold":
             m = self.ui.modal
             self.resources["gold"] += m["gold"]
@@ -414,7 +628,9 @@ class ChampionsEngine:
             title = lore.get("name", obj.obj_type.title())
             cat = lore.get("category", "Landmark")
             status = ""
-            if obj.claimed:
+            if obj.obj_type.startswith("creature_") and obj.payload.get("count"):
+                status = f" — {obj.payload['count']} in the pack — Threat: {self._threat_for(obj)}"
+            elif obj.claimed:
                 status = " — Owned (+1,000 Gold/day)"
             elif obj.visited:
                 status = " — Visited"
@@ -437,6 +653,11 @@ class ChampionsEngine:
         tile = self._screen_to_tile(pos)
         if tile is None:
             return
+        creature = self._creature_at(tile)
+        if creature is not None:
+            self._click_creature(creature)
+            return
+        self.pending_attack = None
         start = (self.hero.gx, self.hero.gy)
         target = resolve_click_target(self.game_map, start, tile)
         if target is None:
@@ -451,10 +672,7 @@ class ChampionsEngine:
 
         # Classic HoMM 2-click movement: 2nd click on plotted destination rides immediately!
         if self.preview_goal == target and self.preview_path:
-            self.hero.start_path(self.preview_path)
-            self.preview_goal = None
-            self.preview_path = []
-            self.preview_costs = []
+            self._ride_preview()
             return
 
         path = find_path(self.game_map, start, target)
@@ -464,11 +682,22 @@ class ChampionsEngine:
             return
 
         self.audio.play_sfx("ui_click", 0.40)
+        self.preview_attack = None
         self.preview_goal = target
         self.preview_path = path
         self.preview_costs = compute_path_costs(self.game_map, start, path)
 
     def handle_events(self):
+        if self.combat is not None:
+            scale = LW / float(self.screen_size[0])
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
+                    self.running = False
+                else:
+                    self.combat.handle_event(ev, scale)
+            if self.combat is not None and self.combat.done:
+                self._end_combat()
+            return
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
                 self.running = False
@@ -486,10 +715,7 @@ class ChampionsEngine:
                     self._handle_ui_action("end_turn")
                 elif ev.key == pygame.K_SPACE:
                     if self.preview_path and not self.hero.moving:
-                        self.hero.start_path(self.preview_path)
-                        self.preview_goal = None
-                        self.preview_path = []
-                        self.preview_costs = []
+                        self._ride_preview()
                     elif not self.hero.moving:
                         self._trigger_arrival((self.hero.gx, self.hero.gy))
                 elif ev.key == pygame.K_g:
@@ -579,6 +805,9 @@ class ChampionsEngine:
 
     def update(self, dt):
         self.elapsed += dt
+        if self.combat is not None:
+            self.combat.update(dt)
+            return
         self.ui.update(dt)
         self.renderer.update(dt)
 
@@ -610,11 +839,21 @@ class ChampionsEngine:
                 if abs(hy - self.cam_y) > self.ui.viewport_rect.h * 0.36:
                     self.cam_y += (hy - self.cam_y) * 0.14
                 self._clamp_camera()
+            # Ride-to-attack: engage the targeted monster once the hero has stopped beside it
+            if self.pending_attack is not None and not self.hero.moving and not self.hero.move_queue:
+                tgt, self.pending_attack = self.pending_attack, None
+                tx, ty = tgt.blocked_tiles[0]
+                if not tgt.collected and max(abs(self.hero.gx - tx), abs(self.hero.gy - ty)) <= 1:
+                    self._offer_battle(tgt)
             if out_of_mp:
                 self.audio.play_sfx("ui_denied", 0.45)
                 self.ui.set_status("Sir Aldric is out of movement points! Press [Enter] to End Turn.", 4.5)
 
     def render(self):
+        if self.combat is not None:
+            self.combat.draw(self.screen)
+            pygame.display.flip()
+            return
         self.renderer.render_world(
             self.screen, self.ui.viewport_rect, self.game_map, self.hero,
             self.cam_x, self.cam_y, self.elapsed,

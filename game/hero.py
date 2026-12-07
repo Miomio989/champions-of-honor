@@ -81,6 +81,10 @@ class Hero:
                 self.attack += 1
             else:
                 self.defense += 1
+            if self.level % 3 == 0:
+                self.spell_power += 1
+            if self.level % 4 == 0:
+                self.knowledge += 1
             leveled = True
         return leveled
 

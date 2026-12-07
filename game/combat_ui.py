@@ -164,7 +164,7 @@ class CombatScreen:
         for i, (k, lbl) in enumerate(order):
             col, row = i % 3, i // 3
             self.buttons[k] = (pygame.Rect(bx + col * (bw + gap), by + row * (bh + gap), bw, bh), lbl)
-        self.continue_rect = pygame.Rect(LW // 2 - 110, 470, 220, 44)
+        self.continue_rect = pygame.Rect(LW // 2 - 110, 392, 220, 44)
 
     # ------------------------------------------------------------------ sprites
     def _sprite(self, stack, face):
@@ -777,7 +777,7 @@ class CombatScreen:
         scrim.fill((8, 6, 4, 170))
         surf.blit(scrim, (0, 0))
         res = self.result
-        rect = pygame.Rect(LW // 2 - 280, 150, 560, 380)
+        rect = pygame.Rect(LW // 2 - 280, 150, 560, 300)
         draw_ornate_panel(surf, rect, border_inner=COL_GOLD_BRIGHT)
         parch = rect.inflate(-18, -18)
         pygame.draw.rect(surf, COL_PARCHMENT, parch)

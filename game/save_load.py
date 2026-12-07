@@ -16,11 +16,12 @@ def save_game(hero, game_map, resources, calendar, cam_x, cam_y):
             "collected": o.collected,
             "visited": o.visited,
             "claimed": o.claimed,
+            "payload": {k: o.payload[k] for k in ("count", "available") if k in o.payload},
         }
         for o in game_map.objects
     }
     data = {
-        "version": "0.01.0.0",
+        "version": "0.04.0.0",
         "hero": hero.to_dict(),
         "resources": dict(resources),
         "calendar": dict(calendar),
@@ -51,6 +52,8 @@ def load_game(hero, game_map, resources, calendar):
             o.collected = bool(st.get("collected", False))
             o.visited = bool(st.get("visited", False))
             o.claimed = bool(st.get("claimed", False))
+            for k, v in st.get("payload", {}).items():
+                o.payload[k] = int(v)
     game_map.rebuild_index()
     cam = data.get("camera", {})
     return float(cam.get("x", 0.0)), float(cam.get("y", 0.0))

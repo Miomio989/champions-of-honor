@@ -111,7 +111,7 @@ class GameUI:
         y += mm_h + (6 if self.compact else 10)
 
         # 2. Hero Card box
-        hero_h = 144 if self.compact else 214
+        hero_h = 172 if self.compact else 232
         self.hero_rect = pygame.Rect(sx, y, inner_w, hero_h)
         y += hero_h + (6 if self.compact else 10)
 
@@ -164,6 +164,43 @@ class GameUI:
             "choices": [("ok", "Continue")],
         }
 
+    def open_choice_modal(self, title, body, subtitle, choices, kind="choice", **extra):
+        self.modal = {"kind": kind, "title": title, "subtitle": subtitle, "body": body, "choices": choices}
+        self.modal.update(extra)
+
+    def army_thumb(self, ukey):
+        """Small cached portrait of a troop type for the army strip."""
+        cache = self.__dict__.setdefault("_army_thumbs", {})
+        th = cache.get(ukey)
+        if th is None:
+            from game.combat import load_creatures
+            st = load_creatures()[ukey]
+            frame = self.assets.creatures[st["sprite"]].frames[0]
+            if st.get("tint"):
+                frame = frame.copy()
+                frame.fill(tuple(st["tint"]), special_flags=pygame.BLEND_RGB_MULT)
+            rect = frame.get_bounding_rect()
+            sub = frame.subsurface(rect).copy()
+            k = min(30.0 / max(1, sub.get_width()), 30.0 / max(1, sub.get_height()))
+            th = pygame.transform.smoothscale(sub, (max(1, int(sub.get_width() * k)), max(1, int(sub.get_height() * k))))
+            cache[ukey] = th
+        return th
+
+    def _draw_army_strip(self, surf, hero, x, y, w):
+        slots = hero.MAX_ARMY_SLOTS
+        gap = 3
+        sw = (w - gap * (slots - 1)) // slots
+        sh = 28 if self.compact else 38
+        for i in range(slots):
+            r = pygame.Rect(x + i * (sw + gap), y, sw, sh)
+            pygame.draw.rect(surf, (24, 18, 12), r)
+            pygame.draw.rect(surf, COL_GOLD_SHADOW, r, 1)
+            if i < len(hero.army) and hero.army[i][1] > 0:
+                th = self.army_thumb(hero.army[i][0])
+                surf.blit(th, (r.centerx - th.get_width() // 2, r.y + 1 + (sh - 12 - th.get_height()) // 2))
+                cnt = self.f_small.render(str(hero.army[i][1]), True, COL_TEXT_LIGHT)
+                surf.blit(cnt, (r.centerx - cnt.get_width() // 2, r.bottom - cnt.get_height() - 1))
+
     def open_chest_modal(self, gold_amt, xp_amt, obj_id):
         self.modal = {
             "kind": "chest",
@@ -190,7 +227,8 @@ class GameUI:
             "body": (
                 "Controls: Left-Click tile to plot path, Left-Click again (or Space) to ride. "
                 "Right-Click any object or terrain to inspect. Arrow keys / WASD / Middle-Drag to scroll camera. "
-                "G = Grid, W = Walkability Map, Enter = End Turn, M = Mute OST, F5/F9 = Save/Load, F11 = 720p/480p."
+                "Click a monster stack to ride up and fight it (battle: click cells to move/attack, W wait, D defend, 1/2 spells, A auto, R retreat). "
+                "G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
             ),
             "choices": [
                 ("ok", "Resume Adventure"),
@@ -276,6 +314,11 @@ class GameUI:
                 py = mm_y + int(cy + (tx + ty) * sy)
                 col = (95, 168, 255) if obj.claimed else (248, 218, 62)
                 pygame.draw.rect(surf, col, (px - 1, py - 1, 3, 3))
+            elif not obj.collected and obj.obj_type.startswith("creature_") and obj.blocked_tiles:
+                tx, ty = obj.blocked_tiles[0]
+                px = mm_x + int(cx + (tx - ty) * sx)
+                py = mm_y + int(cy + (tx + ty) * sy)
+                pygame.draw.rect(surf, (226, 62, 52), (px - 1, py - 1, 3, 3))
 
         # Draw blinking Hero Royal Blue dot on minimap
         hpx = mm_x + int(cx + (hero.vis_gx - hero.vis_gy) * sx)
@@ -349,6 +392,10 @@ class GameUI:
         if len(art_str) > (24 if self.compact else 30):
             art_str = art_str[: (21 if self.compact else 27)] + "..."
         surf.blit(self.f_small.render(art_str, True, (238, 206, 118) if hero.artifacts else COL_TEXT_MUTED), (hx, ay))
+
+        # Army strip (up to 5 troop stacks that fight beside the hero)
+        army_h = 28 if self.compact else 38
+        self._draw_army_strip(surf, hero, hx, self.hero_rect.bottom - army_h - 8, bw)
 
         # 4. Control Buttons
         for key, (rect, label) in self.buttons.items():

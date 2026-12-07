@@ -551,12 +551,18 @@ class Battle:
         s = self.current
         if s is None:
             return
-        if s.side == "P" and s.is_hero and self.can_cast("lance") and self.rng.random() < 0.7:
-            foes = self.enemies_of(s)
-            t = max(foes, key=lambda e: e.total_hp * e.stats.get("cost", 1))
-            self.act_spell("lance", t.uid)
-        else:
-            self.ai_act()
+        if s.side == "P" and s.is_hero:
+            if self.can_cast("lance"):
+                foes = self.enemies_of(s)
+                t = max(foes, key=lambda e: e.total_hp * e.stats.get("cost", 1))
+                self.act_spell("lance", t.uid)
+                return
+            # Keep the champion behind his troops until he is cornered or they have fallen.
+            troops_alive = [a for a in self.allies_of(s) if not a.is_hero]
+            if troops_alive and not self.adjacent_enemies(s) and not self.can_shoot(s):
+                self.act_defend()
+                return
+        self.ai_act()
 
     def auto_resolve(self, max_rounds=60):
         """Let the AI play both sides to the end (no animation)."""
@@ -586,3 +592,25 @@ class Battle:
                        if s.side == "P" and not s.is_hero and s.start_count != s.count},
             "kills": dict(self.kills),
         }
+
+
+def estimate_threat(player_units, enemy_units, hero, runs=12):
+    """Quick Monte-Carlo odds (0..1) that the player wins; powers the HoMM-style threat readout."""
+    wins = 0
+    for i in range(runs):
+        b = Battle(list(player_units), list(enemy_units), hero=hero, seed=1000 + i)
+        if b.auto_resolve() == "P":
+            wins += 1
+    return wins / float(runs)
+
+
+def threat_label(p):
+    if p >= 0.92:
+        return "Trivial"
+    if p >= 0.66:
+        return "Favorable"
+    if p >= 0.36:
+        return "Even odds"
+    if p >= 0.10:
+        return "Dangerous"
+    return "Overwhelming"

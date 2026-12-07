@@ -67,9 +67,10 @@ def build_sunscorch(gm):
         payload={"resource": "wood", "amount": 8})
 
     # ---- NEUTRAL creatures (never flagged; mechanics to come)
-    for i, (key, x, y, ph) in enumerate([("dune_brute", 6, 12, 0.0), ("sand_squid", 7, 17, 0.3), ("dune_jackal", 15, 17, 0.1),
-                                         ("carrion_vulture", 19, 18, 0.5), ("prism_unicorn", 19, 12, 0.2),
-                                         ("emerald_basilisk", 21, 9, 0.7), ("nomad_spearman", 16, 23, 0.4),
-                                         ("sand_imp", 26, 16, 0.6)]):
+    # v0.04: every stack now fights. Counts tuned with the battle simulator (see data/creatures.json).
+    for i, (key, x, y, ph, n) in enumerate([("dune_brute", 6, 12, 0.0, 5), ("sand_squid", 7, 17, 0.3, 12), ("dune_jackal", 15, 17, 0.1, 18),
+                                            ("carrion_vulture", 19, 18, 0.5, 14), ("prism_unicorn", 19, 12, 0.2, 3),
+                                            ("emerald_basilisk", 21, 9, 0.7, 6), ("nomad_spearman", 16, 23, 0.4, 16),
+                                            ("sand_imp", 26, 16, 0.6, 36)]):
         add(f"creature_{key}", "creature_" + key, "creatures", key, x, y, [(x, y)], bias=0.15,
-            payload={"neutral": True}, phase=ph)
+            payload={"neutral": True, "ukey": key, "count": n}, phase=ph)
