@@ -10,7 +10,8 @@ from game import artifacts as artlib
 
 
 class Hero:
-    def __init__(self, gx=9, gy=12, direction="E"):
+    def __init__(self, gx=9, gy=12, direction="E", kind="knight"):
+        self.kind = "knight"
         self.name = "Sir Aldric"
         self.title = "Knight of Valenhold"
         self.gx = gx
@@ -54,6 +55,9 @@ class Hero:
         self._step_speed = 4.6  # tiles per second (~215ms/tile smooth HoMM gallop!)
         self.anim_time = 0.0
         self._pending_arrival_callback = None
+        if kind != "knight":
+            from game import heroes as _heroes
+            _heroes.apply(self, kind)
 
     MAX_ARMY_SLOTS = 5
 
@@ -244,7 +248,7 @@ class Hero:
 
     def to_dict(self):
         return {
-            "gx": self.gx, "gy": self.gy, "direction": self.direction,
+            "kind": self.kind, "gx": self.gx, "gy": self.gy, "direction": self.direction,
             "level": self.level, "xp": self.xp, "xp_next": self.xp_next,
             "attack": self.attack, "defense": self.defense,
             "spell_power": self.spell_power, "knowledge": self.knowledge,
@@ -257,6 +261,9 @@ class Hero:
         }
 
     def from_dict(self, d):
+        from game import heroes as _heroes
+        self.kind = d.get("kind", "knight") if d.get("kind", "knight") in _heroes.HEROES else "knight"
+        self.name, self.title = _heroes.get(self.kind)["name"], _heroes.get(self.kind)["title"]
         self.gx = int(d.get("gx", 9))
         self.gy = int(d.get("gy", 12))
         self.vis_gx = float(self.gx)

@@ -18,20 +18,26 @@ from game.audio import AudioManager
 from game.renderer import WorldRenderer
 from game.ui import GameUI
 from game.pathfinding import resolve_click_target, find_path, compute_path_costs
-from game.save_load import save_game, load_game
+from game.save_load import save_game, load_game, peek_save
 from game.combat import Battle, load_creatures, estimate_threat, threat_label
 from game.combat_ui import CombatScreen, LW
 from game.town import Town
 from game.town_ui import TownScreen
 from game.inventory_ui import InventoryScreen
+from game.newgame_ui import NewGameScreen
+from game import heroes as herolib
+from game import mapgen
 from game import skills as skilllib
 from game import mines as mineslib
 from game import artifacts as artlib
 
 
 class ChampionsEngine:
-    def __init__(self, start_res=RES_720P, stage="valenhold"):
+    def __init__(self, start_res=RES_720P, stage="valenhold", map_spec=None, hero_kind="knight", show_setup=False):
         self.stage = stage
+        self.map_spec = map_spec
+        self.hero_kind = hero_kind
+        self.newgame_screen = None
         self.combat = None
         self.combat_obj = None
         self.pending_attack = None
@@ -51,8 +57,8 @@ class ChampionsEngine:
 
         self.audio = AudioManager()
         self.audio.init()
-        if stage != "valenhold":
-            self.audio.set_stage_playlist(stage)
+        if stage == "desert" or (stage == "random" and (map_spec or {}).get("biome") == "desert"):
+            self.audio.set_stage_playlist("desert")
 
         self.renderer = WorldRenderer(self.assets)
         self.ui = GameUI(self.assets, self.screen_size[0], self.screen_size[1])
@@ -66,11 +72,16 @@ class ChampionsEngine:
         self._drag_last = (0, 0)
 
         self.reset_world()
+        if show_setup:
+            self.open_setup(can_cancel=False)
 
     def reset_world(self):
-        self.game_map = GameMap(self.stage)
+        self.game_map = GameMap(self.stage, self.map_spec)
+        if self.stage == "random":
+            self.map_spec = self.game_map.spec
+        self.assets.set_hero(self.hero_kind)
         sx, sy = self.game_map.hero_start
-        self.hero = Hero(sx, sy, self.game_map.hero_start_dir)
+        self.hero = Hero(sx, sy, self.game_map.hero_start_dir, self.hero_kind)
         self.resources = {
             "gold": 2500,
             "wood": 10,
@@ -100,12 +111,31 @@ class ChampionsEngine:
         self.cam_y = float(cy)
         self.ui.minimap_surf = None
         self.ui.close_modal()
-        self.ui.set_status(f"Welcome to {self.game_map.name}! Click a tile to plot path; click again to ride.", 6.0)
+        extra = f" (seed {self.map_spec['seed']})" if self.stage == "random" else ""
+        self.ui.set_status(f"Welcome to {self.game_map.name}{extra}! Click a tile to plot path; click again to ride.", 6.0)
 
-    def set_stage(self, stage):
+    def set_stage(self, stage, spec=None):
         self.stage = stage
+        if spec is not None:
+            self.map_spec = spec
         self.reset_world()
-        self.audio.set_stage_playlist(stage)
+        self.audio.set_stage_playlist("desert" if self.game_map.theme == "desert" else "valenhold")
+
+    # ------------------------------------------------------------------ v0.09: new adventure setup
+    def open_setup(self, can_cancel=True):
+        self.hero.stop_movement()
+        spec = dict(self.map_spec) if self.stage == "random" and self.map_spec else None
+        if spec:
+            spec["seed"] = spec["seed"] + 1
+        self.newgame_screen = NewGameScreen(self.assets, self.audio, spec, self.hero_kind, can_cancel=can_cancel)
+
+    def _finish_setup(self):
+        scr, self.newgame_screen = self.newgame_screen, None
+        if scr.cancelled or scr.result is None:
+            return
+        spec, kind = scr.result
+        self.hero_kind = kind
+        self.set_stage("random", spec)
 
     # ------------------------------------------------------------------ v0.04: dwellings
     def _init_dwellings(self):
@@ -115,7 +145,7 @@ class ChampionsEngine:
         for o in self.game_map.objects:
             if o.obj_type == "castle":
                 self.towns[o.obj_id] = Town(o.obj_id, "Fortress of Valenhold")
-            elif o.obj_type == "nomad_manor":
+            elif o.obj_type == "nomad_manor" and "recruit" not in o.payload:
                 o.payload.update(recruit="nomad_spearman", available=8, weekly=8)
 
     def _visit_dwelling(self, obj, title, lore_txt):
@@ -165,7 +195,7 @@ class ChampionsEngine:
         self.preview_path, self.preview_costs, self.preview_goal, self.preview_attack = [], [], None, None
         msgs = town.visit(self.hero)
         self.audio.play_sfx("ui_click")
-        intro = " ".join(msgs) if msgs else f"Welcome to the {town.name}, Sir Aldric."
+        intro = " ".join(msgs) if msgs else f"Welcome to the {town.name}, {self.hero.name}."
         self.town_screen = TownScreen(self.assets, self.audio, town, self.hero, self.resources, self.calendar, intro=intro)
 
     def _close_town(self):
@@ -176,7 +206,7 @@ class ChampionsEngine:
     # ------------------------------------------------------------------ v0.04: battles
     @property
     def theme_name(self):
-        return "desert" if self.stage == "desert" else "meadow"
+        return "desert" if self.game_map.theme == "desert" else "meadow"
 
     def _creature_at(self, tile):
         obj = self.game_map.blocked_map.get(tile)
@@ -287,9 +317,9 @@ class ChampionsEngine:
                 h.mp = 0
                 h.mana = 0
                 h.wounded = True
-                lines.append("Sir Aldric was struck down in the melee: he is wounded and cannot ride or cast until the next dawn.")
+                lines.append(f"{h.name} was struck down in the melee: wounded, he cannot ride or cast until the next dawn.")
             if leveled:
-                lines.append(f"LEVEL UP! Sir Aldric reaches Level {h.level} (Attack {h.total_attack}, Defense {h.total_defense}, Power {h.total_spell_power}, Knowledge {h.total_knowledge}).")
+                lines.append(f"LEVEL UP! {h.name} reaches Level {h.level} (Attack {h.total_attack}, Defense {h.total_defense}, Power {h.total_spell_power}, Knowledge {h.total_knowledge}).")
             self._claim_drop(obj, lines)
             self.audio.play_sfx("pickup_artifact", 0.6)
             self.ui.open_info_modal("Victory!", " ".join(lines), "Battle Won")
@@ -301,14 +331,15 @@ class ChampionsEngine:
             h.wounded = True
             self._center_camera_on_hero()
             head = "You sound the retreat." if res["fled"] else "Your host is broken."
-            lines.insert(0, f"{head} Sir Aldric withdraws to his starting camp to lick his wounds ({obj.payload['count']} foes remain).")
+            lines.insert(0, f"{head} {h.name} withdraws to his starting camp to lick his wounds ({obj.payload['count']} foes remain).")
             if not h.army_units():
                 lines.append("No troops survived: recruit more before challenging them again.")
             self.ui.open_info_modal("Retreat" if res["fled"] else "Defeat", " ".join(lines), "Battle Lost")
         self.ui.minimap_surf = None
 
     def _switch_stage(self):
-        self.set_stage("desert" if self.stage == "valenhold" else "valenhold")
+        order = ("random", "valenhold", "desert")
+        self.set_stage(order[(order.index(self.stage) + 1) % 3])
 
     def _center_camera_on_hero(self):
         wx, wy = grid_to_world(self.hero.vis_gx, self.hero.vis_gy)
@@ -316,9 +347,10 @@ class ChampionsEngine:
         self.cam_y = float(wy)
 
     def _clamp_camera(self):
-        # Keep camera comfortably within the Valenhold island peninsula bounds
-        min_x, max_x = -620.0, 620.0
-        min_y, max_y = 140.0, 620.0
+        # keep the camera inside the map (for the 26-tile premade island this is the old -620..620 / 140..620 box)
+        gm = self.game_map
+        min_x, max_x = -(gm.height - 1) * 32.0 + 180.0, (gm.width - 1) * 32.0 - 180.0
+        min_y, max_y = 140.0, (gm.width + gm.height - 2) * 16.0 - 180.0
         self.cam_x = max(min_x, min(max_x, self.cam_x))
         self.cam_y = max(min_y, min(max_y, self.cam_y))
 
@@ -405,6 +437,17 @@ class ChampionsEngine:
         title = lore.get("name", obj.obj_type.title())
         visit_txt = lore.get("visit_text", lore.get("lore", ""))
 
+        # 0. v0.09: any prize may be guarded by a neutral stack (mines have their own message below)
+        if obj.payload.get("guard") and not mineslib.is_mine(obj.obj_type):
+            g = mineslib.guard_of(self.game_map, obj)
+            if g is not None:
+                self.hero.stop_movement()
+                cr = load_creatures()[g.payload["ukey"]]
+                self.audio.play_sfx("ui_denied")
+                self.ui.open_info_modal(title, f"{g.payload['count']} {cr['name']} stand guard over it and will not let you take it. "
+                                               f"Defeat them first (threat: {self._threat_for(g)}), then return.", "Guarded")
+                return
+
         # 1. Direct Resource Piles (Wood, Gold, Sulfur, Gems, Crystal)
         if obj.obj_type in ("wood_pile", "gold_pile", "sulfur_pile", "gems_pile", "crystal_cluster"):
             rkey = obj.payload.get("resource", "gold")
@@ -437,8 +480,8 @@ class ChampionsEngine:
             self._pick_up_artifact_object(obj, aid, tile, title, visit_txt)
             return
 
-        # 4. Campfire Pickup
-        if obj.obj_type == "campfire":
+        # 4. Campfire / merchant wagon pickup
+        if obj.obj_type in ("campfire", "merchant_wagon"):
             self.hero.stop_movement()
             g = int(obj.payload.get("gold", 500))
             rkey = obj.payload.get("resource", "wood")
@@ -463,7 +506,7 @@ class ChampionsEngine:
                 self.ui.open_info_modal(title, visit_txt, "Arcane Elixir")
             else:
                 self.audio.play_sfx("ui_click")
-                self.ui.open_info_modal(title, "The bubbling cauldron has already bestowed its arcane blessing upon Sir Aldric.", "Already Visited")
+                self.ui.open_info_modal(title, f"The bubbling cauldron has already bestowed its arcane blessing upon {self.hero.name}.", "Already Visited")
             return
 
         # 6. Resource mines (Gold Mine, Sawmill, Brimstone Pit, Gem Quarry, Crystal Cavern)
@@ -571,8 +614,21 @@ class ChampionsEngine:
         if obj.obj_type == "castle":
             self._enter_town(obj)
             return
-        if obj.obj_type == "nomad_manor":
+        if obj.payload.get("recruit"):
             self._visit_dwelling(obj, title, lore.get("lore", visit_txt))
+            return
+
+        # 12b. v0.09: stat buildings, waystones and the trading post
+        if obj.obj_type in ("drill_yard", "bulwark_monument", "observatory"):
+            self._visit_stat_building(obj, tile, title, visit_txt)
+            return
+        if obj.obj_type == "waystone":
+            self._use_waystone(obj, title, visit_txt)
+            return
+        if obj.obj_type == "trading_post":
+            self.hero.stop_movement()
+            self.audio.play_sfx("ui_click")
+            self._open_trading_post(title, visit_txt)
             return
 
         # 12. Landmarks
@@ -617,7 +673,7 @@ class ChampionsEngine:
                 self.audio.play_sfx("pickup_artifact")
                 self.ui.open_info_modal(
                     f"Level Up! (Level {self.hero.level})",
-                    f"Sir Aldric has risen to Level {self.hero.level}! Your martial prowess grows stronger.",
+                    f"{self.hero.name} has risen to Level {self.hero.level}! Your prowess grows stronger.",
                     f"Attack: {self.hero.total_attack}  |  Defense: {self.hero.total_defense}",
                 )
         elif action.startswith("skill:"):
@@ -628,9 +684,15 @@ class ChampionsEngine:
                 self.audio.play_sfx("shrine_magic", 0.6)
                 self.renderer.add_floater(f"{skilllib.skill_name(key)}: {skilllib.rank_name(rank)}!", self.hero.gx, self.hero.gy, (182, 232, 255))
                 self.ui.set_status(f"{self.hero.name} learns {skilllib.skill_name(key)} ({skilllib.rank_name(rank)}).", 4.0)
+        elif action.startswith("trade:"):
+            _, mode, r = action.split(":")
+            self._trade(mode, r)
         elif action == "inventory":
             self.ui.close_modal()
             self._open_inventory()
+        elif action == "new_random":
+            self.ui.close_modal()
+            self.open_setup()
         elif action == "end_turn":
             self._end_turn()
         elif action == "center_hero":
@@ -645,12 +707,21 @@ class ChampionsEngine:
             self.audio.next_track()
             self.ui.set_status(f"Switched MIDI OST to: {self.audio.current_track_title}", 3.5)
         elif action == "quicksave":
-            save_game(self.hero, self.game_map, self.resources, self.calendar, self.cam_x, self.cam_y, self.towns)
+            save_game(self.hero, self.game_map, self.resources, self.calendar, self.cam_x, self.cam_y, self.towns,
+                      map_info={"stage": self.stage, "spec": self.map_spec, "hero_kind": self.hero_kind})
             self.ui.set_status("Adventure saved to ./saves/quicksave.json", 3.5)
         elif action == "quickload":
+            info = peek_save()
+            if info and (info.get("stage", self.stage) != self.stage or
+                         (info.get("stage") == "random" and info.get("spec") != self.map_spec)):
+                self.stage, self.map_spec = info["stage"], info.get("spec")
+                self.hero_kind = info.get("hero_kind", self.hero_kind)
+                self.reset_world()
             res = load_game(self.hero, self.game_map, self.resources, self.calendar, self.towns)
             if res is not None:
                 self.cam_x, self.cam_y = res
+                self.hero_kind = self.hero.kind
+                self.assets.set_hero(self.hero_kind)
                 self.preview_path = []
                 self.preview_costs = []
                 self.preview_goal = None
@@ -668,6 +739,79 @@ class ChampionsEngine:
             self.reset_world()
         elif action == "quit":
             self.running = False
+
+    # ------------------------------------------------------------------ v0.09: new adventure objects
+    STAT_LABELS = {"attack": "Attack", "defense": "Defense", "knowledge": "Knowledge", "spell_power": "Spell Power"}
+
+    def _visit_stat_building(self, obj, tile, title, visit_txt):
+        self.hero.stop_movement()
+        stat = obj.payload.get("stat", {"drill_yard": "attack", "bulwark_monument": "defense", "observatory": "knowledge"}[obj.obj_type])
+        label = self.STAT_LABELS[stat]
+        if not obj.visited:
+            obj.visited = True
+            setattr(self.hero, stat, getattr(self.hero, stat) + 1)
+            self.audio.play_sfx("shrine_magic")
+            self.renderer.add_floater(f"+1 {label}!", tile[0], tile[1], (255, 232, 130))
+            self.ui.open_info_modal(title, visit_txt, f"+1 {label} (permanent)")
+        else:
+            self.audio.play_sfx("ui_click")
+            self.ui.open_info_modal(title, f"{self.hero.name} has already learned all this place can teach. Its lessons are given once.", "Already Visited")
+
+    def _use_waystone(self, obj, title, visit_txt):
+        self.hero.stop_movement()
+        twin = next((o for o in self.game_map.objects if o.obj_id == obj.payload.get("pair")), None)
+        if twin is None or not twin.trigger_tiles:
+            self.audio.play_sfx("ui_denied")
+            self.ui.open_info_modal(title, "The runes flicker and die: this stone has lost its twin.", "Dormant Waystone")
+            return
+        tx, ty = twin.trigger_tiles[0]
+        h = self.hero
+        h.gx, h.gy, h.vis_gx, h.vis_gy = tx, ty, float(tx), float(ty)
+        h.mp = max(0, h.mp - 200)
+        self.preview_path, self.preview_costs, self.preview_goal, self.preview_attack = [], [], None, None
+        self._center_camera_on_hero()
+        self._clamp_camera()
+        self.audio.play_sfx("shrine_magic")
+        self.renderer.add_floater("Waystone!", tx, ty, (150, 232, 255))
+        self.ui.open_info_modal(title, visit_txt + " The passage costs 200 movement points.", "Teleported")
+
+    TRADE_PRICE = {"wood": 125, "sulfur": 400, "gems": 400, "crystal": 400}
+    TRADE_LOT = {"wood": 5, "sulfur": 2, "gems": 2, "crystal": 2}
+
+    def _open_trading_post(self, title=None, text=None):
+        lore = self.assets.lore.get("trading_post", {})
+        title = title or lore.get("name", "Trading Post")
+        body = (text or lore.get("lore", "")) + f"  You hold {self.resources['gold']:,} Gold. Buy at full price, sell at half."
+        choices = []
+        for r in ("wood", "sulfur", "gems", "crystal"):
+            n, pr = self.TRADE_LOT[r], self.TRADE_PRICE[r]
+            choices.append((f"trade:buy:{r}", f"Buy {n} {r.title()} ({n * pr:,}g)"))
+        for r in ("wood", "sulfur", "gems", "crystal"):
+            n, pr = self.TRADE_LOT[r], self.TRADE_PRICE[r]
+            choices.append((f"trade:sell:{r}", f"Sell {n} {r.title()} (+{n * pr // 2:,}g)"))
+        choices.append(("ok", "Leave"))
+        self.ui.open_choice_modal(title, body, "Marketplace", choices, kind="trade", cols=3)
+
+    def _trade(self, mode, r):
+        n, pr = self.TRADE_LOT[r], self.TRADE_PRICE[r]
+        if mode == "buy":
+            if self.resources["gold"] < n * pr:
+                self.audio.play_sfx("ui_denied")
+                self.ui.set_status("Not enough Gold for that purchase.", 3.0)
+                return
+            self.resources["gold"] -= n * pr
+            self.resources[r] += n
+            self.ui.set_status(f"Bought {n} {r.title()} for {n * pr:,} Gold.", 3.0)
+        else:
+            if self.resources[r] < n:
+                self.audio.play_sfx("ui_denied")
+                self.ui.set_status(f"You have fewer than {n} {r.title()} to sell.", 3.0)
+                return
+            self.resources[r] -= n
+            self.resources["gold"] += n * pr // 2
+            self.ui.set_status(f"Sold {n} {r.title()} for {n * pr // 2:,} Gold.", 3.0)
+        self.audio.play_sfx("pickup_gold")
+        self._open_trading_post()
 
     def _open_skill_modal(self):
         """Level-up dialog: pick one of three Disciplines (Basic -> Advanced -> Expert)."""
@@ -784,9 +928,11 @@ class ChampionsEngine:
         else:
             t = self.game_map.get_terrain(gx, gy)
             if t == TERRAIN_WATER:
-                self.ui.inspect_info = ("Coastal Waters", "Impassable Sea", "Deep sunlit waters surrounding Valenhold Meadow.")
+                self.ui.inspect_info = ("Coastal Waters", "Impassable Sea", f"Deep sunlit waters surrounding the {self.game_map.name}.")
             elif t == TERRAIN_ROAD:
                 self.ui.inspect_info = ("King's Cobblestone Road", "Walkable — Road Speed Bonus", "Well-laid stone road reducing hero movement cost by 25%.")
+            elif t == 3:
+                self.ui.inspect_info = ("Sunscorch Sands", "Walkable Desert", "Wind-rippled dunes: slow going for foot-soldiers, but passable for any rider.")
             else:
                 self.ui.inspect_info = ("Valenhold Grasslands", "Walkable Meadow", "Verdant clover meadow easy for mounted knights to traverse.")
 
@@ -832,6 +978,16 @@ class ChampionsEngine:
         self.preview_costs = compute_path_costs(self.game_map, start, path)
 
     def handle_events(self):
+        if self.newgame_screen is not None:
+            scale = LW / float(self.screen_size[0])
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
+                    self.running = False
+                elif self.newgame_screen is not None:
+                    self.newgame_screen.handle_event(ev, scale)
+                    if self.newgame_screen.done:
+                        self._finish_setup()
+            return
         if self.inventory_screen is not None:
             scale = LW / float(self.screen_size[0])
             for ev in pygame.event.get():
@@ -913,6 +1069,8 @@ class ChampionsEngine:
                     self._handle_ui_action("quickload")
                 elif ev.key == pygame.K_F2:
                     self._switch_stage()
+                elif ev.key == pygame.K_F3:
+                    self.open_setup()
                 elif ev.key == pygame.K_F11:
                     self._handle_ui_action("toggle_res")
 
@@ -981,6 +1139,9 @@ class ChampionsEngine:
 
     def update(self, dt):
         self.elapsed += dt
+        if self.newgame_screen is not None:
+            self.newgame_screen.update(dt)
+            return
         if self.inventory_screen is not None:
             self.inventory_screen.update(dt)
             return
@@ -1033,9 +1194,13 @@ class ChampionsEngine:
                     self._offer_battle(tgt)
             if out_of_mp:
                 self.audio.play_sfx("ui_denied", 0.45)
-                self.ui.set_status("Sir Aldric is out of movement points! Press [Enter] to End Turn.", 4.5)
+                self.ui.set_status(f"{self.hero.name} is out of movement points! Press [Enter] to End Turn.", 4.5)
 
     def render(self):
+        if self.newgame_screen is not None:
+            self.newgame_screen.draw(self.screen)
+            pygame.display.flip()
+            return
         if self.inventory_screen is not None:
             self.inventory_screen.draw(self.screen)
             pygame.display.flip()

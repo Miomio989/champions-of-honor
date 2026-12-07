@@ -75,27 +75,12 @@ class AssetManager:
             for side in ("nw", "ne", "sw", "se")
         }
 
-        # 2. Hero 8-direction Idle & Move spritesheets + Portrait
-        hdir = os.path.join(SPRITES_DIR, "hero")
-        with open(os.path.join(hdir, "hero_meta.json"), "r", encoding="utf-8") as f:
-            self.hero_meta = json.load(f)
-        fw = self.hero_meta["frame_w"]
-        fh = self.hero_meta["frame_h"]
-        dirs = self.hero_meta.get("directions", DIRECTIONS)
-        for anim_name, info in self.hero_meta["animations"].items():
-            sheet = self._load_img(os.path.join(hdir, info["sheet"]))
-            nframes = info["frames"]
-            per_dir = {}
-            for row, dname in enumerate(dirs):
-                frames = []
-                for col in range(nframes):
-                    rect = pygame.Rect(col * fw, row * fh, fw, fh)
-                    sub = pygame.Surface((fw, fh), pygame.SRCALPHA)
-                    sub.blit(sheet, (0, 0), rect)
-                    frames.append(sub)
-                per_dir[dname] = frames
-            self.hero_anims[anim_name] = per_dir
-        self.hero_portrait = self._load_img(os.path.join(hdir, "hero_portrait.png"))
+        # 2. Hero 8-direction Idle & Move spritesheets + Portraits (Knight and Dervish; set_hero() picks one)
+        self.hero_sets = {
+            "knight": self._load_hero_set("hero", "hero_meta.json", "hero_portrait.png"),
+            "dervish": self._load_hero_set("dervish", "dervish_meta.json", "dervish_portrait.png"),
+        }
+        self.set_hero("knight")
 
         # 3. Structures, Pickups, Nature
         self._load_group(os.path.join(SPRITES_DIR, "structures"), "structures_meta.json", self.structures)
@@ -110,6 +95,31 @@ class AssetManager:
             if fname.endswith(".png"):
                 key = os.path.splitext(fname)[0]
                 self.ui[key] = self._load_img(os.path.join(udir, fname))
+
+    def _load_hero_set(self, folder, meta_name, portrait_name):
+        hdir = os.path.join(SPRITES_DIR, folder)
+        with open(os.path.join(hdir, meta_name), "r", encoding="utf-8") as f:
+            meta = json.load(f)
+        fw, fh = meta["frame_w"], meta["frame_h"]
+        dirs = meta.get("directions", DIRECTIONS)
+        anims = {}
+        for anim_name, info in meta["animations"].items():
+            sheet = self._load_img(os.path.join(hdir, info["sheet"]))
+            per_dir = {}
+            for row, dname in enumerate(dirs):
+                frames = []
+                for col in range(info["frames"]):
+                    sub = pygame.Surface((fw, fh), pygame.SRCALPHA)
+                    sub.blit(sheet, (0, 0), pygame.Rect(col * fw, row * fh, fw, fh))
+                    frames.append(sub)
+                per_dir[dname] = frames
+            anims[anim_name] = per_dir
+        return meta, anims, self._load_img(os.path.join(hdir, portrait_name))
+
+    def set_hero(self, kind):
+        """Make `kind` the hero whose sprites / portrait the map, battle, town and inventory screens use."""
+        meta, anims, portrait = self.hero_sets.get(kind, self.hero_sets["knight"])
+        self.hero_meta, self.hero_anims, self.hero_portrait = meta, anims, portrait
 
     def _load_group(self, folder, meta_name, target_dict):
         with open(os.path.join(folder, meta_name), "r", encoding="utf-8") as f:

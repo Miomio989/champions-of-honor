@@ -36,8 +36,29 @@ def main():
     from game.engine import ChampionsEngine
 
     start_res = RES_480P if "--480p" in sys.argv else RES_720P
-    stage = "desert" if ("--stage" in sys.argv and "desert" in sys.argv) else "valenhold"
-    engine = ChampionsEngine(start_res=start_res, stage=stage)
+
+    def opt(name, default=None):
+        """--name value  (also --name=value)"""
+        for i, a in enumerate(sys.argv):
+            if a == "--" + name and i + 1 < len(sys.argv):
+                return sys.argv[i + 1]
+            if a.startswith("--" + name + "="):
+                return a.split("=", 1)[1]
+        return default
+
+    # v0.09: the default game is a RANDOM map.  --stage valenhold / desert still loads the two hand-made scenarios.
+    preview_mode = any(a.startswith("--render-") for a in sys.argv)
+    stage = opt("stage", "valenhold" if preview_mode else "random")
+    if stage not in ("random", "valenhold", "desert"):
+        stage = "random"
+    spec = {"seed": int(opt("seed", 0) or 0) or __import__("random").randint(1, 999999),
+            "size": opt("size", "medium"), "biome": opt("biome", "meadow"),
+            "water": opt("water", "normal"), "difficulty": opt("difficulty", "normal")}
+    hero_kind = opt("hero", "knight")
+    # without a fixed seed (or --quick) the New Adventure screen opens first
+    show_setup = stage == "random" and opt("seed") is None and "--quick" not in sys.argv and not preview_mode
+    engine = ChampionsEngine(start_res=start_res, stage=stage, map_spec=spec if stage == "random" else None,
+                             hero_kind=hero_kind, show_setup=show_setup)
 
     if "--render-combat-previews" in sys.argv:
         # Headless v0.04 battle screenshots for ./visuals-preview (deterministic seeds)

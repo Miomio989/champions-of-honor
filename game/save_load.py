@@ -9,7 +9,7 @@ from game.constants import SAVES_DIR
 QUICKSAVE_FILE = os.path.join(SAVES_DIR, "quicksave.json")
 
 
-def save_game(hero, game_map, resources, calendar, cam_x, cam_y, towns=None):
+def save_game(hero, game_map, resources, calendar, cam_x, cam_y, towns=None, map_info=None):
     os.makedirs(SAVES_DIR, exist_ok=True)
     obj_states = {
         o.obj_id: {
@@ -21,7 +21,8 @@ def save_game(hero, game_map, resources, calendar, cam_x, cam_y, towns=None):
         for o in game_map.objects
     }
     data = {
-        "version": "0.08.0.0",
+        "version": "0.09.0.0",
+        "map": map_info or {"stage": getattr(game_map, "stage", "valenhold")},
         "hero": hero.to_dict(),
         "resources": dict(resources),
         "calendar": dict(calendar),
@@ -32,6 +33,17 @@ def save_game(hero, game_map, resources, calendar, cam_x, cam_y, towns=None):
     with open(QUICKSAVE_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     return True
+
+
+def peek_save():
+    """The 'map' block of the quicksave (stage, random-map spec, hero kind) or None; v0.08 saves have none."""
+    if not os.path.exists(QUICKSAVE_FILE):
+        return None
+    try:
+        with open(QUICKSAVE_FILE, "r", encoding="utf-8") as f:
+            return json.load(f).get("map")
+    except (OSError, ValueError):
+        return None
 
 
 def load_game(hero, game_map, resources, calendar, towns=None):

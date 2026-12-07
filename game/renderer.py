@@ -88,8 +88,10 @@ class WorldRenderer:
         min_y = viewport_rect.y - TILE_H
         max_y = viewport_rect.bottom + TILE_H
 
-        for gy in range(game_map.height):
-            for gx in range(game_map.width):
+        gx0, gx1, gy0, gy1 = self._visible_range(viewport_rect, game_map, ox, oy)
+        sand_roads = getattr(game_map, "sand_roads", ())
+        for gy in range(gy0, gy1):
+            for gx in range(gx0, gx1):
                 wx, wy = grid_to_world(gx, gy)
                 sx = ox + wx - HALF_W
                 sy = oy + wy - HALF_H
@@ -108,10 +110,12 @@ class WorldRenderer:
                         surface.blit(shores["ne"], (sx, sy))
                     if not game_map.is_water(gx, gy + 1):
                         surface.blit(shores["sw"], (sx, sy))
-                elif t == TERRAIN_SAND:
-                    surface.blit(self.assets.terrain["sand"][game_map.grass_variant[gy][gx] % len(self.assets.terrain["sand"])], (sx, sy))
                 else:
-                    surface.blit(grass_tiles[game_map.grass_variant[gy][gx]], (sx, sy))
+                    on_sand = t == TERRAIN_SAND or (t == TERRAIN_ROAD and (gx, gy) in sand_roads)
+                    if on_sand:
+                        surface.blit(self.assets.terrain["sand"][game_map.grass_variant[gy][gx] % len(self.assets.terrain["sand"])], (sx, sy))
+                    else:
+                        surface.blit(grass_tiles[game_map.grass_variant[gy][gx]], (sx, sy))
                     if t == TERRAIN_ROAD:
                         surface.blit(road_ov, (sx, sy))
                         # Fill diagonal gaps between consecutive road tiles smoothly!
@@ -200,10 +204,12 @@ class WorldRenderer:
         # ------------------------------------------------------------
         # 5b. SUBTLE CINEMATIC SUNLIT MEADOW POLLEN / FIREFLY MOTES
         # ------------------------------------------------------------
-        for mi in range(18):
+        mote_gx = math.floor(((cam_x / HALF_W) + (cam_y / HALF_H)) * 0.5 / 12.0) * 12.0 - 6.0
+        mote_gy = math.floor(((cam_y / HALF_H) - (cam_x / HALF_W)) * 0.5 / 12.0) * 12.0 - 6.0
+        for mi in range(0 if getattr(game_map, "theme", "") == "desert" else 26):
             phase_m = elapsed * (0.35 + (mi % 5) * 0.08) + mi * 1.9
-            mgx = 6.0 + (mi * 3.7) % 13.5 + math.sin(phase_m) * 0.45
-            mgy = 5.0 + (mi * 5.3) % 12.5 + math.cos(phase_m * 0.85) * 0.45
+            mgx = mote_gx + (mi * 3.7) % 14.0 + math.sin(phase_m) * 0.45
+            mgy = mote_gy + (mi * 5.3) % 14.0 + math.cos(phase_m * 0.85) * 0.45
             mwx, mwy = grid_to_world(mgx, mgy)
             msx = ox + int(mwx)
             msy = oy + int(mwy) - 24 - int(12.0 * math.sin(phase_m * 1.4))
@@ -231,6 +237,18 @@ class WorldRenderer:
                 surface.blit(tx, (sx, sy))
 
         surface.set_clip(prev_clip)
+
+    @staticmethod
+    def _visible_range(viewport_rect, game_map, ox, oy):
+        """Grid bounds (gx0, gx1, gy0, gy1) of the tiles that can touch the viewport (inverse iso projection)."""
+        gxs, gys = [], []
+        for px, py in ((viewport_rect.x, viewport_rect.y), (viewport_rect.right, viewport_rect.y),
+                       (viewport_rect.x, viewport_rect.bottom), (viewport_rect.right, viewport_rect.bottom)):
+            u, v = (px - ox) / float(HALF_W), (py - oy) / float(HALF_H)
+            gxs.append((u + v) * 0.5)
+            gys.append((v - u) * 0.5)
+        return (max(0, int(min(gxs)) - 3), min(game_map.width, int(max(gxs)) + 4),
+                max(0, int(min(gys)) - 3), min(game_map.height, int(max(gys)) + 4))
 
     def _draw_stack_badge(self, surface, x, y, count):
         """HoMM-style red-rimmed stack size plate under a neutral creature on the adventure map."""

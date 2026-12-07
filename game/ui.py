@@ -234,11 +234,12 @@ class GameUI:
                 "Right-Click any object or terrain to inspect. Arrow keys / WASD / Middle-Drag to scroll camera. "
                 "Click a monster stack to ride up and fight it (battle: click cells to move/attack, W wait, D defend, 1/2/3 spells, A auto, R retreat). "
                 "Ride into the Fortress of Valenhold to build, recruit and trade (B = build in town, Esc = leave). "
-                "I = Inventory (artifacts and equipment), K = Hero Sheet (Disciplines), H = Centre on Hero, O = Kingdom Overview (income and mines), G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
+                "I = Inventory (artifacts and equipment), K = Hero Sheet (Disciplines), H = Centre on Hero, O = Kingdom Overview (income and mines), G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Cycle Map (random / Valenhold / Sunscorch), F3 = New Random Map, F5/F9 = Save/Load, F11 = 720p/480p."
             ),
             "choices": [
                 ("ok", "Resume Adventure"),
                 ("toggle_res", "Switch to 720p" if is_compact else "Switch to 480p"),
+                ("new_random", "New Random Map [F3]"),
                 ("new_game", "Restart Map"),
                 ("quit", "Quit Game"),
             ],
@@ -512,7 +513,8 @@ class GameUI:
         lines = wrap_text(self.modal["body"], self.f_body, mw - 44)
         line_h = 16 if self.compact else 20
         choices = self.modal["choices"]
-        btn_rows = 2 if len(choices) > 2 else 1
+        mcols = self.modal.get("cols", 2 if len(choices) >= 2 else 1)
+        btn_rows = max(1, -(-len(choices) // mcols))
         btn_h = 30 if self.compact else 36
         mh = 84 + len(lines) * line_h + btn_rows * (btn_h + 10) + 22
         rect = pygame.Rect(
@@ -547,7 +549,7 @@ class GameUI:
         # Lay out Choice Buttons
         self.modal_buttons = []
         y += 10
-        cols = 2 if len(choices) >= 2 else 1
+        cols = mcols
         gap = 12
         bw = (parch.w - 36 - (cols - 1) * gap) // cols
         for idx, (act_key, lbl) in enumerate(choices):
