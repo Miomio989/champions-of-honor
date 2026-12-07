@@ -256,6 +256,21 @@ def main():
         _pg.quit()
         return
 
+    if "--render-map-previews" in sys.argv:
+        # v0.10: top-down overviews of generated maps for ./visuals-preview (deterministic seeds)
+        import pygame as _pg
+        from game.map_data import GameMap
+        from game.map_overview import render_overview
+        out_dir = os.path.join(ROOT_DIR, "visuals-preview")
+        for fname, sp in (("map_medium_meadow.png", {"seed": 3, "size": "medium", "biome": "meadow"}),
+                          ("map_large_mixed.png", {"seed": 5, "size": "large", "biome": "mixed"}),
+                          ("map_small_desert_islands.png", {"seed": 8, "size": "small", "biome": "desert", "water": "high"})):
+            surf, _counts = render_overview(GameMap("random", sp), 768)
+            _pg.image.save(surf, os.path.join(out_dir, fname))
+            print("Saved map preview:", fname)
+        _pg.quit()
+        return
+
     # Optional headless verification & visuals-preview generator hook
     if "--render-previews" in sys.argv:
         out_stage = os.path.join(ROOT_DIR, "visuals-preview", "stage_valenhold_meadow.png")

@@ -81,58 +81,9 @@ class NewGameScreen:
         """(Re)generate the preview map for the current settings."""
         from game.map_data import GameMap
         gm = GameMap("random", self.spec)
+        from game.map_overview import render_overview
         n = gm.width
-        S = max(3, 372 // n)
-        surf = pygame.Surface((n * S, n * S))
-        cols = {TERRAIN_WATER: (44, 98, 150), TERRAIN_GRASS: (84, 138, 58), TERRAIN_ROAD: (176, 170, 160), TERRAIN_SAND: (222, 190, 124)}
-        for y in range(n):
-            for x in range(n):
-                c = cols[gm.terrain[y][x]]
-                if gm.terrain[y][x] == TERRAIN_ROAD and (x, y) not in gm.sand_roads:
-                    c = (172, 166, 156)
-                surf.fill(c, (x * S, y * S, S, S))
-        zone_of = getattr(gm, "zone_of_tile", None)
-        counts = {"mines": 0, "guarded": 0, "relics": 0, "stacks": 0, "dwell": 0, "boost": 0}
-        for o in gm.objects:
-            t = o.obj_type
-            if o.sprite_cat == "nature":
-                if o.blocked_tiles:
-                    col = (34, 78, 34) if t in ("pine", "oak", "palm") else (112, 112, 112)
-                    for bx, by in o.blocked_tiles:
-                        surf.fill(col, (bx * S, by * S, S, S))
-                continue
-            tiles = o.trigger_tiles or o.blocked_tiles
-            if not tiles:
-                continue
-            tx, ty = tiles[0]
-            if t == "castle":
-                pygame.draw.rect(surf, (60, 110, 240), (tx * S - 4 * S, ty * S - 2 * S, 5 * S, 5 * S))
-                pygame.draw.rect(surf, (255, 255, 255), (tx * S - 4 * S, ty * S - 2 * S, 5 * S, 5 * S), 1)
-                continue
-            if t.startswith("creature_"):
-                counts["stacks"] += 1
-                z = o.payload.get("zone", 0)
-                pygame.draw.rect(surf, ZONE_COLORS[z], (tx * S - 1, ty * S - 1, S + 2, S + 2))
-                pygame.draw.rect(surf, (30, 10, 10), (tx * S - 1, ty * S - 1, S + 2, S + 2), 1)
-                continue
-            from game import mines as mineslib
-            if mineslib.is_mine(t):
-                counts["mines"] += 1
-                pygame.draw.rect(surf, (255, 150, 40), (tx * S - 1, ty * S - 1, S + 3, S + 3))
-                pygame.draw.rect(surf, (40, 20, 6), (tx * S - 1, ty * S - 1, S + 3, S + 3), 1)
-            else:
-                if t in ("relic_cache", "golden_armor", "plate_cuirass", "archmage_robe", "clover_of_fortune", "lion_shield"):
-                    counts["relics"] += 1
-                if t in mapgen.DWELLINGS:
-                    counts["dwell"] += 1
-                if t in ("drill_yard", "bulwark_monument", "observatory"):
-                    counts["boost"] += 1
-                col = (255, 238, 80) if o.sprite_cat == "pickups" else (250, 250, 250)
-                surf.fill(col, (tx * S, ty * S, S, S))
-            if o.payload.get("guard"):
-                counts["guarded"] += 1
-        sx, sy = gm.hero_start
-        pygame.draw.circle(surf, (255, 255, 255), (sx * S + S // 2, sy * S + S // 2), max(3, S))
+        surf, counts = render_overview(gm, 372)
         self._preview = surf
         self._info = {"name": gm.name, "land": mapgen.stats(gm)["land"], "size": n, **counts}
         self._dirty = False

@@ -44,6 +44,7 @@ DEFAULT_SPEC = {"seed": 1, "size": "medium", "biome": "meadow", "water": "normal
 # stats rather than from the recruit price, because high tiers are cheap for what they do on the battlefield.
 ZONE_BUDGET = (850.0, 3200.0, 9500.0)          # guard power at weight 1.0 for Home / Frontier / Wilds
 ZONE_TIERS = ((1, 2), (2, 3, 4), (3, 4, 5))    # creature tiers allowed to stand guard in each zone
+HOME_MIN_RADIUS = 13                           # walking distance the Home zone always covers
 ZONE_NAMES = ("Home", "Frontier", "Wilds")
 ZONE_EDGES = (0.30, 0.62)                      # share of the maximum walking distance
 
@@ -188,6 +189,7 @@ class _Builder:
         self.counter = {}
         self.dist = {}
         self.maxd = 1
+        self.edges = ZONE_EDGES
         self.land_cells = []
         self.land_set = set()
         self.castle = (0, 0)
@@ -210,7 +212,8 @@ class _Builder:
         if d is None:
             return 2
         t = d / float(self.maxd)
-        return 0 if t < ZONE_EDGES[0] else (1 if t < ZONE_EDGES[1] else 2)
+        e0, e1 = self.edges
+        return 0 if t < e0 else (1 if t < e1 else 2)
 
     def add(self, oid, otype, cat, skey, ax, ay, blocked=(), trigger=(), bias=0.0, payload=None, phase=0.0):
         o = self._MapObject(obj_id=oid, obj_type=otype, sprite_cat=cat, sprite_key=skey, anchor_gx=ax, anchor_gy=ay,
@@ -359,6 +362,10 @@ class _Builder:
                     dq.append(q)
         self.dist = d
         self.maxd = max(d.values())
+        # v0.10: the Home ring must be wide enough to hold the starting economy even on small maps
+        e0 = max(ZONE_EDGES[0], HOME_MIN_RADIUS / float(self.maxd))
+        e1 = max(ZONE_EDGES[1], e0 + 0.26)
+        self.edges = (min(e0, 0.45), min(e1, 0.78))
 
     # ---------------------------------------------------------------- 5. sites
     def _approach_ok(self, trig):
@@ -369,13 +376,16 @@ class _Builder:
                 free += 1
         return free >= 3
 
-    def find_site(self, otype, zone, spacing=3, tries=900):
+    def find_site(self, otype, zone, spacing=3, tries=900, widen=True):
         """An (x, y) base tile for the footprint in the zone (the zone widens after many failures)."""
-        lo, hi = ((0.04, ZONE_EDGES[0]), (ZONE_EDGES[0], ZONE_EDGES[1]), (ZONE_EDGES[1], 1.01))[zone]
+        e0, e1 = self.edges
+        lo, hi = ((0.04, e0), (e0, e1), (e1, 1.01))[zone]
         cells = self.land_cells
+        widened = False
         for attempt in range(tries):
-            if attempt == tries // 2:
+            if widen and attempt == tries // 2:
                 lo, hi = max(0.0, lo - 0.12), min(1.01, hi + 0.2)
+                widened = True
             x, y = cells[self.rng.randrange(len(cells))]
             d = self.dist.get((x, y))
             if d is None or not (lo <= d / float(self.maxd) < hi) or d < 6:
@@ -385,6 +395,8 @@ class _Builder:
             else:
                 blocked, trigger = [], [(x, y)]
             tiles = list(blocked) + list(trigger)
+            if not widened and self.zone_of(trigger[0]) != zone:
+                continue            # the entrance tile decides which ring the object belongs to
             if not all(self.land(*t) and t not in self.occ and self._plain(t) for t in tiles):
                 continue
             if any(t in self.clear for t in blocked):
@@ -477,9 +489,18 @@ class _Builder:
             self.clear.add((gx + dx, gy + dy))
         return o
 
-    def place(self, otype, zone, weight=None, payload=None, spacing=3, road=True, drop=None):
-        """Find a site, commit the object and (when weight is given) a guard.  Returns the object or None."""
-        pos = self.find_site(otype, zone, spacing)
+    def place(self, otype, zone, weight=None, payload=None, spacing=3, road=True, drop=None, must=False):
+        """Find a site, commit the object and (when weight is given) a guard.  Returns the object or None.
+        must=True (v0.10): a vital building - the spacing is relaxed step by step INSIDE the zone before the zone
+        itself is ever widened, so the starting economy never ends up in the next ring."""
+        pos = None
+        if must:
+            for sp in range(spacing, 1, -1):
+                pos = self.find_site(otype, zone, sp, tries=500, widen=False)
+                if pos is not None:
+                    break
+        if pos is None:
+            pos = self.find_site(otype, zone, spacing)
         if pos is None:
             return None
         o = self.commit(otype, pos[0], pos[1], payload, road)
@@ -541,9 +562,9 @@ class _Builder:
                        payload={"gold": (900, 1800, 3500)[zone], "xp": (500, 1200, 2800)[zone]}, spacing=3, road=False)
 
         # --- Zone 0 / Home: the safe starting economy
-        self.place("sawmill", 0, spacing=4)
-        self.place("gold_mine", 0, weight=WEIGHT["gold_mine"], payload={"daily_gold": 1000}, spacing=4)
-        self.place("archer_lodge", 0, weight=WEIGHT["dwelling"], payload={"recruit": "marchwarden_archer", "available": 6, "weekly": 6}, spacing=4)
+        self.place("sawmill", 0, spacing=4, must=True)
+        self.place("gold_mine", 0, weight=WEIGHT["gold_mine"], payload={"daily_gold": 1000}, spacing=4, must=True)
+        self.place("archer_lodge", 0, weight=WEIGHT["dwelling"], payload={"recruit": "marchwarden_archer", "available": 6, "weekly": 6}, spacing=4, must=True)
         self.place("trading_post", 0, spacing=4)
         self.place("magic_well" if self.biome == "desert" else "windmill", 0, spacing=4)
         self.place("fountain", 0, spacing=4)
