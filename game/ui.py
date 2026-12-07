@@ -354,7 +354,7 @@ class GameUI:
         surf.blit(self.f_small.render(f"Lv.{hero.level} Paladin", True, COL_TEXT_LIGHT), (nx, hy + (16 if self.compact else 20)))
         surf.blit(self.f_small.render(f"XP: {hero.xp}/{hero.xp_next}", True, COL_TEXT_MUTED), (nx, hy + (29 if self.compact else 36)))
         if not self.compact:
-            surf.blit(self.f_small.render(f"Morale +{hero.morale}  Luck +{hero.luck}", True, (186, 224, 152)), (nx, hy + 51))
+            surf.blit(self.f_small.render(f"Morale +{hero.morale}  Luck +{hero.total_luck}", True, (186, 224, 152)), (nx, hy + 51))
 
         # Movement Points Bar
         by = hy + psize + (6 if self.compact else 10)

@@ -1,0 +1,42 @@
+{
+  "_comment": "Hero Disciplines (v0.06). 'per_rank' is the bonus granted per rank (Basic = 1, Advanced = 2, Expert = 3). 'effect' is read by game/skills.py.",
+  "ranks": ["Basic", "Advanced", "Expert"],
+  "skills": {
+    "swordcraft": {
+      "name": "Swordcraft",
+      "effect": "melee_damage",
+      "per_rank": 0.10,
+      "blurb": "Drill in the Lance-and-Sword schools of Valenhold: +{v}% melee damage for your whole host (hero included)."
+    },
+    "bulwark": {
+      "name": "Bulwark",
+      "effect": "damage_taken",
+      "per_rank": 0.08,
+      "blurb": "Shield-wall doctrine: your stacks take {v}% less damage from every attack."
+    },
+    "pathfinding": {
+      "name": "Pathfinding",
+      "effect": "movement",
+      "per_rank": 0.10,
+      "blurb": "Wardens' road-lore: +{v}% daily movement points."
+    },
+    "arcana": {
+      "name": "Arcana",
+      "effect": "max_mana",
+      "per_rank": 10,
+      "blurb": "Study in the Mage Guild libraries: +{v} maximum Mana."
+    },
+    "stewardship": {
+      "name": "Stewardship",
+      "effect": "daily_gold",
+      "per_rank": 125,
+      "blurb": "A keen eye for tithes and tariffs: +{v} Gold into the treasury every dawn."
+    },
+    "fortune": {
+      "name": "Fortune's Favour",
+      "effect": "luck",
+      "per_rank": 1,
+      "blurb": "The saints of the road smile on you: +{v} permanent Luck (lucky strikes in battle deal double damage)."
+    }
+  }
+}

@@ -728,7 +728,7 @@ class CombatScreen:
             if s.ranged:
                 lines.append(f"Shots {s.shots}")
             elif b.hero is not None and s.is_hero:
-                lines.append(f"Mana {b.mana}/{b.hero.max_mana}   Luck {b.hero.luck:+d}")
+                lines.append(f"Mana {b.mana}/{b.hero.max_mana}   Luck {b.hero.total_luck:+d}")
             for i, ln in enumerate(lines):
                 surf.blit(self.f_body.render(ln, True, COL_TEXT_LIGHT), (plate.x + 10, plate.y + 32 + i * 19))
         # buttons

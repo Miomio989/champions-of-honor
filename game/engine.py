@@ -23,6 +23,7 @@ from game.combat import Battle, load_creatures, estimate_threat, threat_label
 from game.combat_ui import CombatScreen, LW
 from game.town import Town
 from game.town_ui import TownScreen
+from game import skills as skilllib
 
 
 class ChampionsEngine:
@@ -356,6 +357,9 @@ class ChampionsEngine:
             daily_gold += town.new_day()
             if new_week:
                 town.new_week()
+        stew = self.hero.daily_gold_bonus
+        if stew:
+            daily_gold += stew
         for obj in self.game_map.objects:
             if obj.claimed and obj.obj_type == "gold_mine":
                 daily_gold += int(obj.payload.get("daily_gold", 1000))
@@ -365,7 +369,7 @@ class ChampionsEngine:
                 obj.payload["available"] = min(obj.payload["weekly"] * 3, obj.payload.get("available", 0) + obj.payload["weekly"])
         if daily_gold > 0:
             self.resources["gold"] += daily_gold
-            self.renderer.add_floater(f"+{daily_gold:,} Gold (Mine)", self.hero.gx, self.hero.gy, (255, 224, 72))
+            self.renderer.add_floater(f"+{daily_gold:,} Gold (Income)", self.hero.gx, self.hero.gy, (255, 224, 72))
 
         if new_week:
             self.hero.morale = 0
@@ -374,7 +378,7 @@ class ChampionsEngine:
         else:
             msg = f"Day {self.calendar['day']} begins. Hero Movement restored!"
             if daily_gold:
-                msg += f" (+{daily_gold:,} Gold from Mine)"
+                msg += f" (+{daily_gold:,} Gold income)"
             self.ui.set_status(msg, 4.0)
 
         # Recompute preview path costs with fresh MP
@@ -601,6 +605,14 @@ class ChampionsEngine:
                     f"Sir Aldric has risen to Level {self.hero.level}! Your martial prowess grows stronger.",
                     f"Attack: {self.hero.attack}  |  Defense: {self.hero.defense}",
                 )
+        elif action.startswith("skill:"):
+            key = action.split(":", 1)[1]
+            rank = self.hero.learn_skill(key)
+            self.ui.close_modal()
+            if rank:
+                self.audio.play_sfx("shrine_magic", 0.6)
+                self.renderer.add_floater(f"{skilllib.skill_name(key)}: {skilllib.rank_name(rank)}!", self.hero.gx, self.hero.gy, (182, 232, 255))
+                self.ui.set_status(f"{self.hero.name} learns {skilllib.skill_name(key)} ({skilllib.rank_name(rank)}).", 4.0)
         elif action == "end_turn":
             self._end_turn()
         elif action == "center_hero":
@@ -638,6 +650,35 @@ class ChampionsEngine:
             self.reset_world()
         elif action == "quit":
             self.running = False
+
+    def _open_skill_modal(self):
+        """Level-up dialog: pick one of three Disciplines (Basic -> Advanced -> Expert)."""
+        h = self.hero
+        offer = h.skill_offer()
+        if not offer:                      # everything is Expert already: the pick is forfeited
+            h.pending_picks = 0
+            return
+        self.audio.play_sfx("pickup_artifact", 0.5)
+        lines, choices = [], []
+        for i, key in enumerate(offer, 1):
+            nxt = h.skill_rank(key) + 1
+            lines.append(f"[{i}] {skilllib.skill_name(key)} ({skilllib.rank_name(nxt)}): {skilllib.describe(key, nxt)}")
+            choices.append((f"skill:{key}", f"{i}. {skilllib.skill_name(key)} - {skilllib.rank_name(nxt)}"))
+        self.ui.open_choice_modal(
+            f"Level {h.level}: Choose a Discipline",
+            " ".join(lines),
+            f"{h.name} - Attack {h.attack}, Defense {h.defense}, Power {h.spell_power}, Knowledge {h.knowledge}",
+            choices, kind="skill")
+
+    def _open_hero_sheet(self):
+        h = self.hero
+        lines = skilllib.sheet_lines(h.skills)
+        body = (" ".join(lines) if lines else "No Disciplines learned yet: every new level grants a choice of three.")
+        self.ui.open_info_modal(
+            f"{h.name}, {h.title}",
+            f"Level {h.level} ({h.xp:,}/{h.xp_next:,} XP). Attack {h.attack}, Defense {h.defense}, Spell Power {h.spell_power}, "
+            f"Knowledge {h.knowledge}, Luck {h.total_luck:+d}. Disciplines: {body}",
+            "Hero Sheet")
 
     def _consume_object(self, obj_id):
         for o in self.game_map.objects:
@@ -746,7 +787,13 @@ class ChampionsEngine:
 
             elif ev.type == pygame.KEYDOWN:
                 if self.ui.modal is not None:
-                    if ev.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE):
+                    if self.ui.modal["kind"] == "skill":
+                        # number keys pick a discipline; the pick cannot be skipped
+                        idx = ev.key - pygame.K_1
+                        choices = self.ui.modal["choices"]
+                        if 0 <= idx < len(choices):
+                            self._handle_ui_action(choices[idx][0])
+                    elif ev.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE):
                         if self.ui.modal["kind"] != "chest":
                             self._handle_ui_action("ok")
                     continue
@@ -764,6 +811,8 @@ class ChampionsEngine:
                     self._handle_ui_action("toggle_grid")
                 elif ev.key == pygame.K_w and (ev.mod & pygame.KMOD_CTRL):
                     self.show_walkability = not self.show_walkability
+                elif ev.key == pygame.K_k:
+                    self._open_hero_sheet()
                 elif ev.key == pygame.K_TAB:
                     self.show_walkability = not self.show_walkability
                     self.ui.set_status(f"Walkability overlay {'enabled' if self.show_walkability else 'hidden'}.", 2.5)
@@ -855,6 +904,10 @@ class ChampionsEngine:
             return
         self.ui.update(dt)
         self.renderer.update(dt)
+
+        # v0.06: a pending level-up pick opens the Disciplines dialog as soon as no other dialog is up
+        if self.ui.modal is None and self.hero.pending_picks > 0:
+            self._open_skill_modal()
 
         # Keyboard camera scrolling (WASD / Arrow keys — pure PC controls!)
         if self.ui.modal is None:

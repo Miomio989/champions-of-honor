@@ -5,6 +5,7 @@ tile-by-tile mounted gallop animation.
 from typing import List, Tuple
 from game.constants import HERO_BASE_MP, DELTA_TO_DIR
 from game.pathfinding import step_cost
+from game import skills as skilllib
 
 
 class Hero:
@@ -29,8 +30,11 @@ class Hero:
         self.morale = 0
         self.luck = 0
 
-        self.max_mp = HERO_BASE_MP
+        self._base_max_mp = HERO_BASE_MP
         self.mp = HERO_BASE_MP
+        # v0.06 Disciplines: {skill_key: rank 1..3}; one pick is granted per level gained
+        self.skills = {}
+        self.pending_picks = 0
         self.artifacts: List[str] = []
         self.spells: List[str] = ["lance", "ward"]   # grows via the Mage Guild (v0.05)
 
@@ -68,14 +72,51 @@ class Hero:
         self.army = [[k, int(n)] for k, n in units if n > 0]
 
     @property
+    def max_mp(self):
+        """Daily movement allowance including the Pathfinding discipline."""
+        return int(self._base_max_mp * (1.0 + skilllib.bonus(self.skills, "movement")))
+
+    @max_mp.setter
+    def max_mp(self, value):
+        self._base_max_mp = int(value)
+
+    @property
     def max_mana(self):
-        return self.knowledge * 10
+        return self.knowledge * 10 + int(skilllib.bonus(self.skills, "max_mana"))
+
+    @property
+    def total_luck(self):
+        """Luck from shrines plus the Fortune's Favour discipline."""
+        return self.luck + int(skilllib.bonus(self.skills, "luck"))
+
+    @property
+    def daily_gold_bonus(self):
+        return int(skilllib.bonus(self.skills, "daily_gold"))
+
+    def skill_rank(self, key):
+        return self.skills.get(key, 0)
+
+    def skill_offer(self):
+        """Disciplines offered for the next pending pick (stable until a pick is made)."""
+        return skilllib.offer(self.skills, f"{self.name}|{self.level}|{self.pending_picks}")
+
+    def learn_skill(self, key):
+        """Spend one pending pick on a discipline. Returns the new rank (0 if refused)."""
+        if self.pending_picks <= 0:
+            return 0
+        rank = skilllib.learn(self.skills, key)
+        if rank:
+            self.pending_picks -= 1
+            if key == "arcana":
+                self.mana += 10   # the study pays off at once
+        return rank
 
     def gain_xp(self, amount):
         self.xp += amount
         leveled = False
         while self.xp >= self.xp_next:
             self.level += 1
+            self.pending_picks += 1
             self.xp_next = int(self.xp_next * 1.65)
             # Knight primary stat growth
             if self.level % 2 == 0:
@@ -154,8 +195,9 @@ class Hero:
             "attack": self.attack, "defense": self.defense,
             "spell_power": self.spell_power, "knowledge": self.knowledge,
             "mana": self.mana, "morale": self.morale, "luck": self.luck,
-            "mp": self.mp, "max_mp": self.max_mp, "artifacts": list(self.artifacts),
+            "mp": self.mp, "max_mp": self._base_max_mp, "artifacts": list(self.artifacts),
             "spells": list(self.spells),
+            "skills": dict(self.skills), "pending_picks": self.pending_picks,
             "army": [list(a) for a in self.army], "wounded": self.wounded,
         }
 
@@ -177,6 +219,8 @@ class Hero:
         self.luck = int(d.get("luck", 0))
         self.mp = int(d.get("mp", HERO_BASE_MP))
         self.max_mp = int(d.get("max_mp", HERO_BASE_MP))
+        self.skills = {str(k): int(v) for k, v in d.get("skills", {}).items() if int(v) > 0}
+        self.pending_picks = int(d.get("pending_picks", 0))
         self.artifacts = list(d.get("artifacts", []))
         self.spells = [str(x) for x in d.get("spells", ["lance", "ward"])]
         self.army = [[str(k), int(n)] for k, n in d.get("army", [["levy_spearman", 12]])]

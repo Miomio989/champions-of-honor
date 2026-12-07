@@ -18,6 +18,7 @@ import random
 from collections import deque
 
 from game.constants import DATA_DIR
+from game import skills as skilllib
 
 GRID_W = 12
 GRID_H = 9
@@ -311,9 +312,21 @@ class Battle:
             return min(4.0, 1.0 + 0.05 * diff)
         return max(0.3, 1.0 + 0.025 * diff)
 
+    def skill_multiplier(self, att, tgt, ranged):
+        """v0.06 Disciplines: Swordcraft boosts the player's melee blows, Bulwark softens every blow he takes."""
+        if self.hero is None:
+            return 1.0
+        sk = getattr(self.hero, "skills", None) or {}
+        m = 1.0
+        if att.side == "P" and not ranged:
+            m *= 1.0 + skilllib.bonus(sk, "melee_damage")
+        if tgt.side == "P":
+            m *= max(0.3, 1.0 - skilllib.bonus(sk, "damage_taken"))
+        return m
+
     def expected_damage(self, att, tgt, ranged=False):
         avg = (att.stats["min_dmg"] + att.stats["max_dmg"]) / 2.0
-        mult = self.damage_multiplier(att, tgt)
+        mult = self.damage_multiplier(att, tgt) * self.skill_multiplier(att, tgt, ranged)
         if att.ranged and not ranged:
             mult *= 0.5
         return avg * att.count * mult
@@ -324,12 +337,12 @@ class Battle:
             base = sum(self.rng.randint(lo, hi) for _ in range(att.count))
         else:
             base = att.count * (lo + hi) / 2.0 * self.rng.uniform(0.9, 1.1)
-        mult = self.damage_multiplier(att, tgt)
+        mult = self.damage_multiplier(att, tgt) * self.skill_multiplier(att, tgt, ranged)
         if att.ranged and not ranged:
             mult *= 0.5
         lucky = False
-        if att.is_hero and self.hero is not None and self.hero.luck > 0:
-            if self.rng.random() < min(0.5, 0.1 * self.hero.luck):
+        if att.is_hero and self.hero is not None and self.hero.total_luck > 0:
+            if self.rng.random() < min(0.5, 0.1 * self.hero.total_luck):
                 mult *= 2.0
                 lucky = True
         return max(1, int(base * mult)), lucky
