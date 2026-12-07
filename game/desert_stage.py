@@ -66,6 +66,17 @@ def build_sunscorch(gm):
     add("res_wood_d", "wood_pile", "pickups", "wood_pile", 13.0, 20.0, trigger=[(13, 21)],
         payload={"resource": "wood", "amount": 8})
 
+    # ---- v0.07 resource mines; the farther ones are GUARDED by the neutral stacks (win the fight first)
+    add("sawmill_d", "sawmill", "structures", "sawmill", 9.0, 23.0, [(9, 23), (10, 23)], [(10, 24)], 0.45)
+    add("gold_mine_d", "gold_mine", "structures", "gold_mine", 4.2, 16.4, [(4, 16), (5, 16), (4, 17)], [(5, 17)], 0.45,
+        payload={"daily_gold": 1000, "guard": "creature_sand_squid"})
+    add("gem_quarry_d", "gem_quarry", "structures", "gem_quarry", 4.0, 11.0, [(4, 11), (4, 12)], [(5, 12)], 0.45,
+        payload={"guard": "creature_dune_brute"})
+    add("sulfur_pit_d", "sulfur_pit", "structures", "sulfur_pit", 24.0, 5.0, [(24, 5), (25, 5)], [(24, 6)], 0.3,
+        payload={"guard": "creature_emerald_basilisk"})
+    add("crystal_cavern_d", "crystal_cavern", "structures", "crystal_cavern", 26.0, 12.4, [(26, 12), (26, 13)], [(25, 13)], 0.45,
+        payload={"guard": "creature_prism_unicorn"})
+
     # ---- NEUTRAL creatures (never flagged; mechanics to come)
     # v0.04: every stack now fights. Counts tuned with the battle simulator (see data/creatures.json).
     for i, (key, x, y, ph, n) in enumerate([("dune_brute", 6, 12, 0.0, 5), ("sand_squid", 7, 17, 0.3, 12), ("dune_jackal", 15, 17, 0.1, 18),

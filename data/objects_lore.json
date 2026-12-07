@@ -229,5 +229,29 @@
     "category": "Neutral Creature (no allegiance)",
     "lore": "A mischievous red imp with bat wings and a golden trident.",
     "visit_text": "A mischievous red imp with bat wings and a golden trident. It watches you warily."
+  },
+  "sawmill": {
+    "name": "Greenhollow Sawmill",
+    "category": "Mine",
+    "lore": "A plank-walled mill whose great round saw sings from dawn to dusk. Yields +2 Wood each day once claimed.",
+    "visit_text": "The millwright wipes the sawdust from his hands and pledges his planks to your banner. Two cartloads of fresh timber will reach your treasury every dawn (+2 Wood per day)."
+  },
+  "sulfur_pit": {
+    "name": "Brimstone Pit",
+    "category": "Mine",
+    "lore": "A smouldering crater ringed with black basalt where yellow brimstone crystallises on the walls. Yields +1 Sulfur each day once claimed.",
+    "visit_text": "The sooty diggers cough, kneel and hoist your standard above the crater's rim. A bucket of brimstone will be winched up for you every dawn (+1 Sulfur per day)."
+  },
+  "gem_quarry": {
+    "name": "Gemcutter's Quarry",
+    "category": "Mine",
+    "lore": "Stepped terraces of pale stone laced with ruby, sapphire and emerald veins, worked by a timber crane. Yields +1 Gems each day once claimed.",
+    "visit_text": "The quarry-master bows, and the crane swings your banner to the highest terrace. Every dawn the cutters will set one flawless gem aside for you (+1 Gems per day)."
+  },
+  "crystal_cavern": {
+    "name": "Heartstone Crystal Cavern",
+    "category": "Mine",
+    "lore": "A timber-framed cave mouth glowing violet from within, as mana crystals as tall as pines burst through the knoll. Yields +1 Crystal each day once claimed.",
+    "visit_text": "The lantern-bearers lower their eyes as your blue standard is planted beside the glowing arch. A shard of living mana crystal will be carted out for you every dawn (+1 Crystal per day)."
   }
 }

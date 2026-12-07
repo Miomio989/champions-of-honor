@@ -10,11 +10,13 @@ from game.constants import SPRITES_DIR, DATA_DIR, DIRECTIONS
 
 class SpriteAnim:
     """Container for static or animated pre-rendered sprite frames and anchor."""
-    def __init__(self, frames, anchor_x, anchor_y, fps=6.0):
+    def __init__(self, frames, anchor_x, anchor_y, fps=6.0, flag_x=-4, flag_y=96):
         self.frames = frames
         self.anchor_x = anchor_x
         self.anchor_y = anchor_y
         self.fps = fps
+        self.flag_x = flag_x      # banner offset from the anchor (claimable objects)
+        self.flag_y = flag_y
 
     def get_frame(self, elapsed_time, phase_offset=0.0):
         if len(self.frames) == 1:
@@ -125,7 +127,8 @@ class AssetManager:
                     sub = pygame.Surface((w, h), pygame.SRCALPHA)
                     sub.blit(sheet, (0, 0), pygame.Rect(i * w, 0, w, h))
                     frames.append(sub)
-            target_dict[key] = SpriteAnim(frames, info["anchor_x"], info["anchor_y"], fps=fps)
+            target_dict[key] = SpriteAnim(frames, info["anchor_x"], info["anchor_y"], fps=fps,
+                                          flag_x=info.get("flag_x", -4), flag_y=info.get("flag_y", 96))
 
     def get_sprite(self, category, sprite_key):
         if category == "structures":

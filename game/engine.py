@@ -24,6 +24,7 @@ from game.combat_ui import CombatScreen, LW
 from game.town import Town
 from game.town_ui import TownScreen
 from game import skills as skilllib
+from game import mines as mineslib
 
 
 class ChampionsEngine:
@@ -351,7 +352,7 @@ class ChampionsEngine:
         self.hero.new_day()
         self.hero.wounded = False
 
-        # Daily claimed Gold Mine income
+        # Daily income: towns, Stewardship and every flagged mine
         daily_gold = 0
         for town in self.towns.values():
             daily_gold += town.new_day()
@@ -360,16 +361,21 @@ class ChampionsEngine:
         stew = self.hero.daily_gold_bonus
         if stew:
             daily_gold += stew
+        mine_inc = mineslib.mine_income(self.game_map.objects)
+        daily_gold += mine_inc["gold"]
         for obj in self.game_map.objects:
-            if obj.claimed and obj.obj_type == "gold_mine":
-                daily_gold += int(obj.payload.get("daily_gold", 1000))
             if new_week and obj.obj_type in ("windmill", "fountain", "fairy_ring", "magic_well"):
                 obj.visited = False
             if new_week and "weekly" in obj.payload:
                 obj.payload["available"] = min(obj.payload["weekly"] * 3, obj.payload.get("available", 0) + obj.payload["weekly"])
+        extra = {k: v for k, v in mine_inc.items() if k != "gold" and v}
+        for rkey, amt in extra.items():
+            self.resources[rkey] += amt
         if daily_gold > 0:
             self.resources["gold"] += daily_gold
             self.renderer.add_floater(f"+{daily_gold:,} Gold (Income)", self.hero.gx, self.hero.gy, (255, 224, 72))
+        if extra:
+            self.renderer.add_floater(mineslib.format_income(extra) + " (Mines)", self.hero.gx, self.hero.gy + 0.8, (176, 232, 255))
 
         if new_week:
             self.hero.morale = 0
@@ -377,8 +383,9 @@ class ChampionsEngine:
             self.ui.set_status(f"A new week dawns! Weekly shrines and Windmill refreshed.", 5.0)
         else:
             msg = f"Day {self.calendar['day']} begins. Hero Movement restored!"
-            if daily_gold:
-                msg += f" (+{daily_gold:,} Gold income)"
+            inc_txt = mineslib.format_income({**extra, "gold": daily_gold})
+            if inc_txt:
+                msg += f" ({inc_txt})"
             self.ui.set_status(msg, 4.0)
 
         # Recompute preview path costs with fresh MP
@@ -459,18 +466,26 @@ class ChampionsEngine:
                 self.ui.open_info_modal(title, "The bubbling cauldron has already bestowed its arcane blessing upon Sir Aldric.", "Already Visited")
             return
 
-        # 6. Gold Mine (Claimable!)
-        if obj.obj_type == "gold_mine":
+        # 6. Resource mines (Gold Mine, Sawmill, Brimstone Pit, Gem Quarry, Crystal Cavern)
+        if mineslib.is_mine(obj.obj_type):
             self.hero.stop_movement()
-            if not obj.claimed:
-                obj.claimed = True
-                obj.visited = True
+            info = mineslib.mine_info(obj)
+            amt_txt = f"+{info['daily']:,} {mineslib.RES_NAMES[info['resource']]} / Day"
+            outcome = mineslib.claim(self.game_map, obj)
+            if outcome == "claimed":
                 self.audio.play_sfx("pickup_artifact")
-                self.renderer.add_floater("Gold Mine Claimed!", tile[0], tile[1], (118, 186, 255))
-                self.ui.open_info_modal(title, visit_txt, "Mine Flagged — +1,000 Gold / Day")
+                self.renderer.add_floater(info["flag"], tile[0], tile[1], (118, 186, 255))
+                self.ui.open_info_modal(title, visit_txt, f"Mine Flagged - {amt_txt}")
+            elif outcome == "guarded":
+                g = mineslib.guard_of(self.game_map, obj)
+                gname = self.assets.lore.get(g.obj_type, {}).get("name", "monsters")
+                self.audio.play_sfx("ui_denied")
+                n = g.payload.get("count", 0)
+                self.ui.open_info_modal(title, f"A pack of {n} {gname} lairs around the workings and will not let you raise your banner. "
+                                               f"Defeat them first, then return to claim the mine ({amt_txt}).", "Guarded Mine")
             else:
                 self.audio.play_sfx("ui_click")
-                self.ui.open_info_modal(title, "Your royal blue banner flies high over Valenhold Gold Mine. It delivers +1,000 Gold each dawn.", "Owned by Player")
+                self.ui.open_info_modal(title, f"Your royal blue banner flies high over the {info['name']}. It delivers {amt_txt.replace(' / Day', '')} each dawn.", "Owned by Player")
             return
 
         # 7. Old Post Windmill (Weekly Resource Gift)
@@ -703,8 +718,15 @@ class ChampionsEngine:
             elif obj.obj_type == "castle" and obj.obj_id in self.towns:
                 tw = self.towns[obj.obj_id]
                 status = f" — {len(tw.built)} buildings, +{tw.income():,} Gold/day — ride in to manage"
-            elif obj.claimed:
-                status = " — Owned (+1,000 Gold/day)"
+            elif mineslib.is_mine(obj.obj_type):
+                mi = mineslib.mine_info(obj)
+                yld = f"+{mi['daily']:,} {mineslib.RES_NAMES[mi['resource']]}/day"
+                if obj.claimed:
+                    status = f" — Owned ({yld})"
+                elif mineslib.guard_of(self.game_map, obj) is not None:
+                    status = f" — Guarded ({yld} when claimed)"
+                else:
+                    status = f" — Unclaimed ({yld})"
             elif obj.visited:
                 status = " — Visited"
             elif obj.trigger_tiles:

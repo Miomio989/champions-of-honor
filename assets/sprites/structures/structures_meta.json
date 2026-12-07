@@ -99,7 +99,9 @@
     "h": 204,
     "frames": 1,
     "anchor_x": 112,
-    "anchor_y": 136
+    "anchor_y": 136,
+    "flag_x": -30,
+    "flag_y": 104
   },
   "sulfur_pit": {
     "file": "sulfur_pit.png",
@@ -107,7 +109,9 @@
     "h": 204,
     "frames": 1,
     "anchor_x": 112,
-    "anchor_y": 136
+    "anchor_y": 136,
+    "flag_x": 20,
+    "flag_y": 92
   },
   "gem_quarry": {
     "file": "gem_quarry.png",
@@ -115,7 +119,9 @@
     "h": 204,
     "frames": 1,
     "anchor_x": 112,
-    "anchor_y": 136
+    "anchor_y": 136,
+    "flag_x": -4,
+    "flag_y": 118
   },
   "crystal_cavern": {
     "file": "crystal_cavern.png",
@@ -123,6 +129,8 @@
     "h": 204,
     "frames": 1,
     "anchor_x": 112,
-    "anchor_y": 136
+    "anchor_y": 136,
+    "flag_x": -60,
+    "flag_y": 96
   }
 }

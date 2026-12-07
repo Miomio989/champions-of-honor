@@ -1,0 +1,7 @@
+{
+  "gold_mine":      {"name": "Gold Mine",      "resource": "gold",    "daily": 1000, "flag": "Gold Mine Claimed!"},
+  "sawmill":        {"name": "Sawmill",        "resource": "wood",    "daily": 2,    "flag": "Sawmill Claimed!"},
+  "sulfur_pit":     {"name": "Brimstone Pit",  "resource": "sulfur",  "daily": 1,    "flag": "Brimstone Pit Claimed!"},
+  "gem_quarry":     {"name": "Gem Quarry",     "resource": "gems",    "daily": 1,    "flag": "Gem Quarry Claimed!"},
+  "crystal_cavern": {"name": "Crystal Cavern", "resource": "crystal", "daily": 1,    "flag": "Crystal Cavern Claimed!"}
+}

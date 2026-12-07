@@ -318,3 +318,19 @@ class GameMap:
         ]
         for rid, sk, rx, ry in rocks:
             add(rid, "rock", "nature", sk, rx, ry, blocked=[(rx, ry)], bias=0.05)
+
+        # ------------------------------------------------------------
+        # 7. v0.07 RESOURCE MINES (each flagged mine pays out at every dawn)
+        # ------------------------------------------------------------
+        # Greenhollow Sawmill (SW shore, +2 Wood / day)
+        add("sawmill_sw", "sawmill", "structures", "sawmill",
+            ax=4.6, ay=16.6, blocked=[(4, 16), (5, 16), (4, 17)], trigger=[(5, 17)], bias=0.45)
+        # Brimstone Pit (southern flats, +1 Sulfur / day)
+        add("sulfur_pit_s", "sulfur_pit", "structures", "sulfur_pit",
+            ax=15.4, ay=18.2, blocked=[(15, 18), (16, 18)], trigger=[(15, 19)], bias=0.3)
+        # Gem Quarry (south-east shore, +1 Gems / day)
+        add("gem_quarry_se", "gem_quarry", "structures", "gem_quarry",
+            ax=20.0, ay=17.4, blocked=[(20, 17), (20, 18), (21, 18)], trigger=[(19, 18)], bias=0.45)
+        # Crystal Cavern (far southern spit, +1 Crystal / day)
+        add("crystal_cavern_s", "crystal_cavern", "structures", "crystal_cavern",
+            ax=8.4, ay=19.2, blocked=[(8, 19), (9, 19)], trigger=[(9, 20)], bias=0.45)

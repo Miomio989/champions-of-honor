@@ -182,10 +182,10 @@ class WorldRenderer:
                 surface.blit(fr, (dx, dy))
                 if ent.obj_type.startswith("creature_") and ent.payload.get("count"):
                     self._draw_stack_badge(surface, ox + int(wx), oy + int(wy), ent.payload["count"])
-                # If Gold Mine is claimed, fly our Royal Blue banner proudly atop it!
+                # Flagged mines fly our Royal Blue banner proudly (offset per sprite via the meta file)
                 if ent.claimed and "flag_blue" in self.assets.ui:
                     flag = self.assets.ui["flag_blue"]
-                    surface.blit(flag, (ox + int(wx) - 4, oy + int(wy) - 96))
+                    surface.blit(flag, (ox + int(wx) + sp.flag_x, oy + int(wy) - sp.flag_y))
             else:
                 # Render Hero animated 8-dir sprite
                 anim_key = "move" if (hero.moving or hero.move_queue) else "idle"

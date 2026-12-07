@@ -467,13 +467,19 @@ def crystal_cavern():
 BUILDERS = {"sawmill": sawmill, "sulfur_pit": sulfur_pit, "gem_quarry": gem_quarry, "crystal_cavern": crystal_cavern}
 
 
+# where the owner's banner is planted (offset from the anchor, in px)
+FLAG_OFFSETS = {"sawmill": (-30, 104), "sulfur_pit": (20, 92), "gem_quarry": (-4, 118), "crystal_cavern": (-60, 96)}
+
+
 def merge_meta():
     path = os.path.join(OUT_DIR, "structures_meta.json")
     with open(path, "r", encoding="utf-8") as f:
         meta = json.load(f)
     for key in BUILDERS:
         if (not ONLY) or key in ONLY:
-            meta[key] = {"file": key + ".png", "w": W, "h": H, "frames": 1, "anchor_x": AX, "anchor_y": AY}
+            fx, fy = FLAG_OFFSETS[key]
+            meta[key] = {"file": key + ".png", "w": W, "h": H, "frames": 1, "anchor_x": AX, "anchor_y": AY,
+                         "flag_x": fx, "flag_y": fy}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
 
