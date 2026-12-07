@@ -118,5 +118,13 @@
     "fps": 8.0,
     "anchor_x": 50,
     "anchor_y": 84
+  },
+  "merchant_wagon": {
+    "file": "merchant_wagon.png",
+    "w": 100,
+    "h": 100,
+    "frames": 1,
+    "anchor_x": 50,
+    "anchor_y": 66
   }
 }

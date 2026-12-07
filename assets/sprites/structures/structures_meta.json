@@ -132,5 +132,76 @@
     "anchor_y": 136,
     "flag_x": -60,
     "flag_y": 96
+  },
+  "drill_yard": {
+    "file": "drill_yard.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": -4,
+    "flag_y": 100
+  },
+  "bulwark_monument": {
+    "file": "bulwark_monument.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": -30,
+    "flag_y": 80
+  },
+  "observatory": {
+    "file": "observatory.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": -40,
+    "flag_y": 110
+  },
+  "archer_lodge": {
+    "file": "archer_lodge.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": -20,
+    "flag_y": 100
+  },
+  "griffin_aerie": {
+    "file": "griffin_aerie.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": 30,
+    "flag_y": 90
+  },
+  "trading_post": {
+    "file": "trading_post.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": -20,
+    "flag_y": 100
+  },
+  "waystone": {
+    "file": "waystone_sheet.png",
+    "w": 224,
+    "h": 204,
+    "frames": 12,
+    "fps": 8.0,
+    "anchor_x": 112,
+    "anchor_y": 136,
+    "flag_x": 0,
+    "flag_y": 90
   }
 }
