@@ -52,5 +52,23 @@
     "attack": 13, "defense": 12, "min_dmg": 9, "max_dmg": 15, "hp": 64, "speed": 7, "initiative": 9,
     "abilities": ["magic_resist"], "cost": 700, "xp": 160, "gold_drop": 160,
     "desc": "A refracting beast of living light. Magic Resistance: spell damage is halved."
+  },
+  "marchwarden_archer": {
+    "name": "Marchwarden Archer", "tier": 2, "sprite": "nomad_spearman", "tint": [120, 205, 130],
+    "attack": 6, "defense": 3, "min_dmg": 2, "max_dmg": 4, "hp": 10, "speed": 4, "initiative": 6,
+    "abilities": ["ranged"], "shots": 12, "cost": 100, "xp": 18, "gold_drop": 0,
+    "desc": "Green-cloaked wardens of the Valenhold marches who pick off raiders from the palisade. Ranged: 12 shots, halved damage in melee. (Placeholder art: tinted nomad model until proper Realm archers are modeled.)"
+  },
+  "skyrider_griffin": {
+    "name": "Skyrider Griffin", "tier": 3, "sprite": "carrion_vulture", "tint": [255, 214, 120],
+    "attack": 7, "defense": 6, "min_dmg": 3, "max_dmg": 6, "hp": 22, "speed": 7, "initiative": 7,
+    "abilities": ["flying"], "cost": 220, "xp": 36, "gold_drop": 0,
+    "desc": "Lion-bodied eagles bred in the cliff roosts above the Valenhold coast. Flying: ignores obstacles and bodies. (Placeholder art: tinted vulture model.)"
+  },
+  "dawnhart": {
+    "name": "Dawnhart", "tier": 4, "sprite": "prism_unicorn", "tint": [255, 238, 196],
+    "attack": 11, "defense": 10, "min_dmg": 6, "max_dmg": 11, "hp": 48, "speed": 7, "initiative": 8,
+    "abilities": ["magic_resist"], "cost": 520, "xp": 110, "gold_drop": 0,
+    "desc": "A radiant white hart whose antlers catch the first light of day, called forth in the Hart Glade. Magic Resistance: spell damage is halved. (Placeholder art: warm-tinted unicorn model.)"
   }
 }

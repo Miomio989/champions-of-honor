@@ -1,0 +1,56 @@
+{
+  "_comment": "Town buildings of the Fortress of Valenhold (v0.05). 'cost' is paid in adventure-map resources; one building may be raised per day. 'start' buildings exist when the game begins. Dwellings grow 'weekly' troops each week (stock capped at 3 weeks).",
+  "order": ["village_hall", "town_hall", "capitol", "marketplace", "stables", "mage_guild", "barracks", "archery_range", "griffin_roost", "hart_glade"],
+  "buildings": {
+    "village_hall": {
+      "name": "Village Hall", "cat": "Civic", "start": true, "cost": {}, "requires": [], "income": 250,
+      "desc": "The reeve's hall where the market-day tithes are counted. Yields 250 Gold every dawn."
+    },
+    "town_hall": {
+      "name": "Town Hall", "cat": "Civic", "start": false, "cost": {"gold": 2000, "wood": 5}, "requires": ["village_hall"], "income": 500,
+      "desc": "A timbered guildhall with a bell tower; the burghers pay a fairer tax in exchange for a seat on the council. Raises daily income to 500 Gold."
+    },
+    "capitol": {
+      "name": "Capitol", "cat": "Civic", "start": false, "cost": {"gold": 5000, "gems": 5}, "requires": ["town_hall", "marketplace"], "income": 1000,
+      "desc": "The seat of the Warden-Lords, domed in azure tile. Raises daily income to 1,000 Gold."
+    },
+    "marketplace": {
+      "name": "Marketplace", "cat": "Civic", "start": false, "cost": {"gold": 1500, "wood": 5}, "requires": ["village_hall"],
+      "desc": "Awnings, scales and haggling cousins. Lets you trade Gold for resources (and resources for Gold) at the Market tab."
+    },
+    "stables": {
+      "name": "Stables", "cat": "Civic", "start": false, "cost": {"gold": 1500, "wood": 5}, "requires": ["village_hall"],
+      "desc": "Fresh-shod coursers for the champion. Once each week, a hero who visits the town rides out with +400 movement."
+    },
+    "mage_guild": {
+      "name": "Mage Guild", "cat": "Arcane", "start": false, "cost": {"gold": 2000, "wood": 5, "crystal": 2}, "requires": ["village_hall"],
+      "spell": "mend",
+      "desc": "A leaning tower of blue slate and moon-glass. Each visit fully restores the hero's Mana, and the guild teaches the spell Mending Light."
+    },
+    "barracks": {
+      "name": "Levy Muster Yard", "cat": "Dwelling", "start": true, "cost": {}, "requires": [],
+      "recruit": "levy_spearman", "weekly": 12,
+      "desc": "Where farm-born levies drill in azure tabards. Recruits Valenhold Levy (12 per week)."
+    },
+    "archery_range": {
+      "name": "Marchwarden Range", "cat": "Dwelling", "start": false, "cost": {"gold": 1000, "wood": 5}, "requires": ["barracks"],
+      "recruit": "marchwarden_archer", "weekly": 8,
+      "desc": "Straw targets and a long yew-lined shooting lane. Recruits Marchwarden Archers (8 per week)."
+    },
+    "griffin_roost": {
+      "name": "Griffin Roost", "cat": "Dwelling", "start": false, "cost": {"gold": 2000, "wood": 5, "gems": 2}, "requires": ["archery_range"],
+      "recruit": "skyrider_griffin", "weekly": 4,
+      "desc": "A cliffside aerie of woven oak and gold-dusted straw. Recruits Skyrider Griffins (4 per week)."
+    },
+    "hart_glade": {
+      "name": "Hart Glade", "cat": "Dwelling", "start": false, "cost": {"gold": 4000, "crystal": 4, "gems": 4}, "requires": ["griffin_roost", "mage_guild"],
+      "recruit": "dawnhart", "weekly": 2,
+      "desc": "A ring of white-barked trees where the dawn lingers longest. Recruits Dawnharts (2 per week)."
+    }
+  },
+  "market": {
+    "prices": {"wood": 150, "sulfur": 400, "gems": 400, "crystal": 400},
+    "buy_markup": 1.25,
+    "sell_rate": 0.5
+  }
+}

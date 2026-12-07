@@ -32,6 +32,7 @@ class Hero:
         self.max_mp = HERO_BASE_MP
         self.mp = HERO_BASE_MP
         self.artifacts: List[str] = []
+        self.spells: List[str] = ["lance", "ward"]   # grows via the Mage Guild (v0.05)
 
         # Army: up to MAX_ARMY_SLOTS stacks of [creature_key, count] (the hero fights beside them)
         self.army: List[List] = [["levy_spearman", 12]]
@@ -154,6 +155,7 @@ class Hero:
             "spell_power": self.spell_power, "knowledge": self.knowledge,
             "mana": self.mana, "morale": self.morale, "luck": self.luck,
             "mp": self.mp, "max_mp": self.max_mp, "artifacts": list(self.artifacts),
+            "spells": list(self.spells),
             "army": [list(a) for a in self.army], "wounded": self.wounded,
         }
 
@@ -176,6 +178,7 @@ class Hero:
         self.mp = int(d.get("mp", HERO_BASE_MP))
         self.max_mp = int(d.get("max_mp", HERO_BASE_MP))
         self.artifacts = list(d.get("artifacts", []))
+        self.spells = [str(x) for x in d.get("spells", ["lance", "ward"])]
         self.army = [[str(k), int(n)] for k, n in d.get("army", [["levy_spearman", 12]])]
         self.wounded = bool(d.get("wounded", False))
         self.move_queue.clear()

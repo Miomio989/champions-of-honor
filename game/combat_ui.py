@@ -23,6 +23,7 @@ LW, LH = 1280, 720
 TW, TH = 96, 48
 OX, OY = 568, 92
 SIDE_COL = {"P": (74, 132, 255), "E": (222, 74, 62)}
+SPELL_KEYS = ("lance", "ward", "mend")   # hotkeys 1 / 2 / 3
 
 
 def cell_to_screen(c, r):
@@ -158,11 +159,15 @@ class CombatScreen:
     def _build_buttons(self):
         self.buttons = {}
         bx, by = 760, 602
-        bw, bh, gap = 150, 40, 10
-        order = [("wait", "Wait [W]"), ("defend", "Defend [D]"), ("auto", "Auto [A]"),
-                 ("lance", "Lance [1]"), ("ward", "Ward [2]"), ("flee", "Retreat [R]")]
+        known = [k for k in SPELLS if k in self.battle.known_spells()]
+        order = [("wait", "Wait [W]"), ("defend", "Defend [D]"), ("auto", "Auto [A]")]
+        order += [(k, f"{SPELLS[k]['name'].split()[0]} [{SPELL_KEYS.index(k) + 1}]") for k in known]
+        order += [("flee", "Retreat [R]")]
+        # 3 columns for up to 6 buttons (v0.04 layout); a third spell (Mage Guild) widens it to 4 columns
+        cols = 3 if len(order) <= 6 else 4
+        bw, bh, gap = (150, 40, 10) if cols == 3 else (120, 40, 8)
         for i, (k, lbl) in enumerate(order):
-            col, row = i % 3, i // 3
+            col, row = i % cols, i // cols
             self.buttons[k] = (pygame.Rect(bx + col * (bw + gap), by + row * (bh + gap), bw, bh), lbl)
         self.continue_rect = pygame.Rect(LW // 2 - 110, 392, 220, 44)
 
@@ -262,6 +267,12 @@ class CombatScreen:
             self._face_towards(ev["att"], tx)
             self.audio.play_sfx("spell_lance" if ev["spell"] == "lance" else "spell_ward", 0.7)
             return {"type": "cast", "t": 0.0, "dur": 0.75 / spd, "att": ev["att"], "tgt": ev["tgt"], "spell": ev["spell"]}
+        if typ == "heal":
+            v = self.vis[ev["tgt"]]
+            v["count"] = ev["count_after"]
+            x, y = self._stack_pos(ev["tgt"])
+            self.floaters.append({"x": x, "y": y - 100, "text": f"+{ev['amount']} HP", "color": (150, 255, 170), "t": 0.0, "dur": 1.2})
+            return {"type": "wait", "t": 0.0, "dur": 0.3 / spd}
         if typ == "buff":
             x, y = self._stack_pos(ev["tgt"])
             self.floaters.append({"x": x, "y": y - 100, "text": ev["text"], "color": (150, 210, 255), "t": 0.0, "dur": 1.1})
@@ -410,8 +421,8 @@ class CombatScreen:
                 self._click_button("auto")
             elif self._player_turn():
                 m = {pygame.K_w: "wait", pygame.K_d: "defend", pygame.K_SPACE: "defend",
-                     pygame.K_1: "lance", pygame.K_2: "ward", pygame.K_r: "flee"}
-                if ev.key in m:
+                     pygame.K_1: "lance", pygame.K_2: "ward", pygame.K_3: "mend", pygame.K_r: "flee"}
+                if ev.key in m and (m[ev.key] not in SPELLS or m[ev.key] in self.buttons):
                     self._click_button(m[ev.key])
                 elif ev.key == pygame.K_ESCAPE:
                     self.spell_mode = None
@@ -485,7 +496,7 @@ class CombatScreen:
                 self.audio.play_sfx("ui_denied", 0.5)
         elif key == "defend":
             b.act_defend()
-        elif key in ("lance", "ward"):
+        elif key in SPELLS:
             if b.can_cast(key):
                 self.spell_mode = None if self.spell_mode == key else key
             else:
@@ -630,6 +641,18 @@ class CombatScreen:
                 ring = pygame.Surface((rad * 2, rad), pygame.SRCALPHA)
                 pygame.draw.ellipse(ring, (255, 230, 140, int(220 * (1 - k))), ring.get_rect(), 4)
                 surf.blit(ring, (tx - rad, ty - rad // 2))
+            elif a["spell"] == "mend":
+                # rising motes of warm green-gold light around the healed stack
+                for i in range(9):
+                    ang = i * 0.7 + k * 3.0
+                    px = tx + int(math.cos(ang) * (26 + 8 * (i % 3)))
+                    py = ty - 10 - int(k * 70) - (i % 4) * 9
+                    pygame.draw.circle(surf, (190, 255, 170), (px, py), 3)
+                    pygame.draw.circle(surf, (255, 255, 230), (px, py), 1)
+                rad = int(18 + 40 * k)
+                ring = pygame.Surface((rad * 2, rad), pygame.SRCALPHA)
+                pygame.draw.ellipse(ring, (170, 255, 170, int(220 * (1 - k))), ring.get_rect(), 4)
+                surf.blit(ring, (tx - rad, ty - rad // 2 + 6))
             else:
                 rad = int(20 + 56 * k)
                 ring = pygame.Surface((rad * 2, rad), pygame.SRCALPHA)
@@ -715,10 +738,10 @@ class CombatScreen:
             active = False
             if k == "auto":
                 active = self.auto
-            elif k in ("lance", "ward"):
+            elif k in SPELLS:
                 disabled = not b.can_cast(k)
                 active = (self.spell_mode == k)
-                lbl = f"{SPELLS[k]['name'].split()[0]} [{1 if k == 'lance' else 2}] {SPELLS[k]['cost']}mp"
+                lbl = f"{SPELLS[k]['name'].split()[0]} [{SPELL_KEYS.index(k) + 1}] {SPELLS[k]['cost']}mp"
             elif k == "wait":
                 disabled = b.wait_phase or (cur is not None and cur.waited)
             elif k == "flee" and self.flee_confirm > 0:

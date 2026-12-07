@@ -27,7 +27,11 @@ SPELLS = {
               "desc": "A spear of sunlight: 20 + 15 x Spell Power damage to one enemy stack."},
     "ward": {"name": "Shield of Honor", "cost": 4, "target": "ally",
              "desc": "+4 Defense to one friendly stack for 3 rounds."},
+    "mend": {"name": "Mending Light", "cost": 6, "target": "ally",
+             "desc": "Warm radiance heals 25 + 12 x Spell Power HP on one friendly stack and raises fallen troops (never beyond its starting size). Taught by the Mage Guild."},
 }
+
+DEFAULT_SPELLS = ("lance", "ward")
 
 _CREATURES = None
 
@@ -116,6 +120,15 @@ class Stack:
     @property
     def ranged(self):
         return "ranged" in self.abilities
+
+    def heal(self, amount):
+        """Restore HP, raising fallen troops, up to the stack's starting size. Returns HP actually restored."""
+        cap = max(self.start_count, self.count) * self.max_hp
+        before = self.total_hp
+        total = min(cap, before + int(amount))
+        self.count = int(math.ceil(total / float(self.max_hp)))
+        self.top_hp = total - (self.count - 1) * self.max_hp
+        return total - before
 
     def take_damage(self, dmg):
         """Apply damage to the stack; returns number of units killed."""
@@ -459,7 +472,12 @@ class Battle:
     def can_cast(self, spell_key):
         s = self.current
         sp = SPELLS[spell_key]
-        return (s is not None and s.is_hero and s.side == "P" and self.mana >= sp["cost"])
+        return (s is not None and s.is_hero and s.side == "P" and self.mana >= sp["cost"]
+                and spell_key in self.known_spells())
+
+    def known_spells(self):
+        h = self.hero
+        return list(getattr(h, "spells", DEFAULT_SPELLS)) if h is not None else list(DEFAULT_SPELLS)
 
     def act_spell(self, spell_key, target_uid):
         s = self.current
@@ -478,6 +496,10 @@ class Battle:
             if "magic_resist" in t.abilities:
                 dmg //= 2
             self._inflict(s, t, dmg, "spell", spell=spell_key)
+        elif spell_key == "mend":
+            healed = t.heal(25 + 12 * self.spell_power)
+            self.events.append({"type": "heal", "tgt": t.uid, "amount": healed, "count_after": t.count})
+            self._log(f"{s.name} casts Mending Light on {t.name}: {healed} HP restored.")
         elif spell_key == "ward":
             t.ward = 3
             self._log(f"{s.name} casts Shield of Honor on {t.name} (+4 Defense, 3 rounds).")
@@ -552,6 +574,13 @@ class Battle:
         if s is None:
             return
         if s.side == "P" and s.is_hero:
+            if self.can_cast("mend"):
+                hurt = [a for a in self.allies_of(s) if a.alive and
+                        a.total_hp <= 0.5 * max(a.start_count, a.count) * a.max_hp]
+                if hurt:
+                    t = max(hurt, key=lambda a: (max(a.start_count, a.count) * a.max_hp - a.total_hp) * a.stats.get("cost", 1))
+                    self.act_spell("mend", t.uid)
+                    return
             if self.can_cast("lance"):
                 foes = self.enemies_of(s)
                 t = max(foes, key=lambda e: e.total_hp * e.stats.get("cost", 1))
