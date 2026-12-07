@@ -72,6 +72,66 @@ def main():
         _pg.quit()
         return
 
+    if "--render-town-previews" in sys.argv:
+        # Headless v0.05 screenshots for ./visuals-preview: the Town screen and Mending Light in battle
+        import pygame as _pg
+        from game.combat import Battle
+        from game.combat_ui import CombatScreen
+        from game.hero import Hero
+        from game.town import Town
+        from game.town_ui import TownScreen
+        out_dir = os.path.join(ROOT_DIR, "visuals-preview")
+        surf = _pg.Surface((1280, 720))
+        town, res, hero = Town(), dict(engine.resources), Hero()
+        res.update(gold=12000, wood=30, sulfur=4, gems=8, crystal=8)
+        for bid in ("marketplace", "archery_range", "town_hall", "mage_guild"):
+            town.build(bid, res)
+            town.new_day()
+        town.build("griffin_roost", res)
+        hero.spells.append("mend")
+        hero.add_troops("marchwarden_archer", 8)
+        ts = TownScreen(engine.assets, engine.audio, town, hero, res, engine.calendar,
+                        intro="The Mage Guild restores your Mana in full and teaches you Mending Light!")
+        ts.sel = "hart_glade"
+        ts.mouse = (700, 700)
+        ts.render(surf)
+        ts.render(surf)
+        _pg.image.save(surf, os.path.join(out_dir, "town_valenhold.png"))
+        print("Saved town preview: town_valenhold.png")
+        ts.do(("select", "marketplace"))
+        ts.render(surf)
+        _pg.image.save(surf, os.path.join(out_dir, "town_marketplace.png"))
+        print("Saved town preview: town_marketplace.png")
+        hero = Hero()
+        hero.spells = ["lance", "ward", "mend"]
+        hero.mana = 30
+        mine = [("levy_spearman", 14), ("marchwarden_archer", 8), ("skyrider_griffin", 3)]
+        hero.army = [list(u) for u in mine]
+        b = Battle(mine, [("sand_squid", 6), ("dune_jackal", 5)], hero=hero, seed=5, theme="desert")
+        cs = CombatScreen(engine.assets, engine.audio, b, "desert", "Neutral Host")
+        for _ in range(30):
+            cs.update(0.05)
+        levy = next(st for st in b.stacks if st.ukey == "levy_spearman")
+        levy.take_damage(60)
+        cs.vis[levy.uid]["count"] = levy.count
+        for _ in range(2000):
+            if b.current and b.current.is_hero and cs.anim is None and not cs.timeline:
+                break
+            cs.update(0.05)
+            if b.current and b.current.side == "P" and not b.current.is_hero and cs.anim is None and not cs.timeline:
+                b.act_defend()
+                cs._drain_events()
+        b.act_spell("mend", levy.uid)
+        cs._drain_events()
+        for _ in range(14):
+            cs.update(0.05)
+        cs.mouse = (700, 330)
+        cs.render(surf)
+        _pg.image.save(surf, os.path.join(out_dir, "combat_mending_light.png"))
+        print("Saved combat preview: combat_mending_light.png")
+        _pg.quit()
+        return
+
     # Optional headless verification & visuals-preview generator hook
     if "--render-previews" in sys.argv:
         out_stage = os.path.join(ROOT_DIR, "visuals-preview", "stage_valenhold_meadow.png")
