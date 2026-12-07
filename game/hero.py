@@ -33,6 +33,10 @@ class Hero:
         self.mp = HERO_BASE_MP
         self.artifacts: List[str] = []
 
+        # Army: up to MAX_ARMY_SLOTS stacks of [creature_key, count] (the hero fights beside them)
+        self.army: List[List] = [["levy_spearman", 12]]
+        self.wounded = False
+
         # Smooth movement animation state
         self.move_queue: List[Tuple[int, int]] = []
         self.moving = False
@@ -42,6 +46,25 @@ class Hero:
         self._step_speed = 4.6  # tiles per second (~215ms/tile smooth HoMM gallop!)
         self.anim_time = 0.0
         self._pending_arrival_callback = None
+
+    MAX_ARMY_SLOTS = 5
+
+    def army_units(self):
+        return [(k, n) for k, n in self.army if n > 0]
+
+    def add_troops(self, ukey, count):
+        """Merge into an existing stack or take a free slot. Returns the number actually added."""
+        for st in self.army:
+            if st[0] == ukey:
+                st[1] += count
+                return count
+        if len(self.army) < self.MAX_ARMY_SLOTS:
+            self.army.append([ukey, count])
+            return count
+        return 0
+
+    def set_army(self, units):
+        self.army = [[k, int(n)] for k, n in units if n > 0]
 
     @property
     def max_mana(self):
@@ -127,6 +150,7 @@ class Hero:
             "spell_power": self.spell_power, "knowledge": self.knowledge,
             "mana": self.mana, "morale": self.morale, "luck": self.luck,
             "mp": self.mp, "max_mp": self.max_mp, "artifacts": list(self.artifacts),
+            "army": [list(a) for a in self.army], "wounded": self.wounded,
         }
 
     def from_dict(self, d):
@@ -148,5 +172,7 @@ class Hero:
         self.mp = int(d.get("mp", HERO_BASE_MP))
         self.max_mp = int(d.get("max_mp", HERO_BASE_MP))
         self.artifacts = list(d.get("artifacts", []))
+        self.army = [[str(k), int(n)] for k, n in d.get("army", [["levy_spearman", 12]])]
+        self.wounded = bool(d.get("wounded", False))
         self.move_queue.clear()
         self.moving = False

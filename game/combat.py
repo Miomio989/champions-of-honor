@@ -155,11 +155,12 @@ class Battle:
         self.obstacles = set()
 
         rows = [4, 2, 6, 0, 8]
+        army_rows = [3, 5, 1, 7, 4]
         if hero is not None:
             hs = self._add("hero", "P", 1, 0, 4, hero_battle_stats(hero), is_hero=True)
             self.hero_stack = hs
         for i, (ukey, n) in enumerate(player_units[:5]):
-            self._add(ukey, "P", n, 1, rows[i], self.creatures[ukey])
+            self._add(ukey, "P", n, 1, army_rows[i], self.creatures[ukey])
         for i, (ukey, n) in enumerate(enemy_units[:5]):
             self._add(ukey, "E", n, GRID_W - 1 - (1 if i % 2 else 0), rows[i], self.creatures[ukey])
         self._place_obstacles()
@@ -545,22 +546,27 @@ class Battle:
         else:
             self.act_defend()
 
+    def auto_step(self):
+        """One automatic action for whichever stack is up (hero opens with Lance of Dawn when able)."""
+        s = self.current
+        if s is None:
+            return
+        if s.side == "P" and s.is_hero and self.can_cast("lance") and self.rng.random() < 0.7:
+            foes = self.enemies_of(s)
+            t = max(foes, key=lambda e: e.total_hp * e.stats.get("cost", 1))
+            self.act_spell("lance", t.uid)
+        else:
+            self.ai_act()
+
     def auto_resolve(self, max_rounds=60):
-        """Let the AI play both sides (the hero never casts in auto-battle except Lance)."""
+        """Let the AI play both sides to the end (no animation)."""
         guard = 0
         while self.winner is None and guard < 4000 and self.round <= max_rounds:
             guard += 1
-            s = self.current
-            if s is None:
-                break
-            if s.side == "P" and s.is_hero and self.can_cast("lance") and self.rng.random() < 0.8:
-                foes = self.enemies_of(s)
-                t = max(foes, key=lambda e: e.total_hp * e.stats.get("cost", 1))
-                self.act_spell("lance", t.uid)
-            else:
-                self.ai_act()
+            self.auto_step()
         if self.winner is None:
             self.winner = "E"
+        self.events.clear()
         return self.winner
 
     # ------------------------------------------------------------------ result
