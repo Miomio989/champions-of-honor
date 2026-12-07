@@ -509,9 +509,8 @@ class ChampionsEngine:
                     self._handle_ui_action("quicksave")
                 elif ev.key == pygame.K_F9:
                     self._handle_ui_action("quickload")
-                if event.key == pygame.K_F2:
+                elif ev.key == pygame.K_F2:
                     self._switch_stage()
-                    continue
                 elif ev.key == pygame.K_F11:
                     self._handle_ui_action("toggle_res")
 
