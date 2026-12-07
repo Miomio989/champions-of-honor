@@ -1,0 +1,56 @@
+{
+  "levy_spearman": {
+    "name": "Valenhold Levy", "tier": 1, "sprite": "nomad_spearman", "tint": [120, 160, 255],
+    "attack": 4, "defense": 4, "min_dmg": 1, "max_dmg": 3, "hp": 9, "speed": 4, "initiative": 5,
+    "abilities": [], "cost": 60, "xp": 10, "gold_drop": 0,
+    "desc": "Farm-born spearmen sworn to the royal azure of the Realm. (Placeholder art: tinted nomad model until the Realm infantry is modeled.)"
+  },
+  "nomad_spearman": {
+    "name": "Nomad Spearman", "tier": 2, "sprite": "nomad_spearman", "tint": null,
+    "attack": 5, "defense": 5, "min_dmg": 2, "max_dmg": 4, "hp": 12, "speed": 4, "initiative": 5,
+    "abilities": ["braced"], "cost": 90, "xp": 16, "gold_drop": 18,
+    "desc": "Caravan guards of the Sunscorch. Braced Spear: retaliates against every melee attack, not just the first."
+  },
+  "sand_imp": {
+    "name": "Sand Imp", "tier": 1, "sprite": "sand_imp", "tint": null,
+    "attack": 3, "defense": 2, "min_dmg": 1, "max_dmg": 2, "hp": 4, "speed": 5, "initiative": 6,
+    "abilities": [], "cost": 30, "xp": 5, "gold_drop": 10,
+    "desc": "Cackling dune-spites that swarm in great numbers."
+  },
+  "dune_jackal": {
+    "name": "Dune Jackal", "tier": 2, "sprite": "dune_jackal", "tint": null,
+    "attack": 5, "defense": 3, "min_dmg": 2, "max_dmg": 4, "hp": 9, "speed": 7, "initiative": 8,
+    "abilities": ["double_strike"], "cost": 70, "xp": 14, "gold_drop": 16,
+    "desc": "Lean pack hunters. Double Strike: bites twice per attack."
+  },
+  "carrion_vulture": {
+    "name": "Carrion Vulture", "tier": 3, "sprite": "carrion_vulture", "tint": null,
+    "attack": 6, "defense": 4, "min_dmg": 3, "max_dmg": 5, "hp": 14, "speed": 6, "initiative": 7,
+    "abilities": ["flying"], "cost": 110, "xp": 22, "gold_drop": 26,
+    "desc": "Circles the battlefield before it has even begun. Flying: ignores obstacles and bodies."
+  },
+  "sand_squid": {
+    "name": "Sandsquid", "tier": 3, "sprite": "sand_squid", "tint": null,
+    "attack": 6, "defense": 5, "min_dmg": 3, "max_dmg": 5, "hp": 16, "speed": 4, "initiative": 4,
+    "abilities": ["ranged"], "shots": 8, "cost": 130, "xp": 26, "gold_drop": 30,
+    "desc": "Burrowed cephalopod that spits scalding ink. Ranged: 8 shots, halved damage in melee."
+  },
+  "emerald_basilisk": {
+    "name": "Emerald Basilisk", "tier": 4, "sprite": "emerald_basilisk", "tint": null,
+    "attack": 9, "defense": 8, "min_dmg": 5, "max_dmg": 9, "hp": 34, "speed": 5, "initiative": 5,
+    "abilities": [], "cost": 280, "xp": 70, "gold_drop": 60,
+    "desc": "A jewel-scaled horror older than the dunes."
+  },
+  "dune_brute": {
+    "name": "Dunestalker Brute", "tier": 4, "sprite": "dune_brute", "tint": null,
+    "attack": 10, "defense": 9, "min_dmg": 7, "max_dmg": 12, "hp": 46, "speed": 4, "initiative": 3,
+    "abilities": [], "cost": 320, "xp": 85, "gold_drop": 70,
+    "desc": "A hulking, dull-witted brute with a spiked club."
+  },
+  "prism_unicorn": {
+    "name": "Prism Unicorn", "tier": 5, "sprite": "prism_unicorn", "tint": null,
+    "attack": 13, "defense": 12, "min_dmg": 9, "max_dmg": 15, "hp": 64, "speed": 7, "initiative": 9,
+    "abilities": ["magic_resist"], "cost": 700, "xp": 160, "gold_drop": 160,
+    "desc": "A refracting beast of living light. Magic Resistance: spell damage is halved."
+  }
+}
