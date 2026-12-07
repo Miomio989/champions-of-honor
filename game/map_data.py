@@ -33,8 +33,10 @@ class MapObject:
 
 
 class GameMap:
-    def __init__(self, stage="valenhold"):
+    def __init__(self, stage="valenhold", spec=None):
         self.stage = stage
+        self.spec = None
+        self.sand_roads = set()       # road tiles laid over sand (caravan roads, v0.09)
         self.theme = "meadow"
         self.cam_center = (12.2, 11.4)
         self.width = 26
@@ -49,7 +51,10 @@ class GameMap:
         self.blocked_map: Dict[Tuple[int, int], MapObject] = {}
         self.trigger_map: Dict[Tuple[int, int], MapObject] = {}
 
-        if stage == "desert":
+        if stage == "random":
+            from game.mapgen import generate_map
+            generate_map(self, spec)
+        elif stage == "desert":
             from game.desert_stage import build_sunscorch
             build_sunscorch(self)
         else:
