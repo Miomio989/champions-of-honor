@@ -4,6 +4,7 @@ Designed to remain crisp, uncluttered, and fully readable at both
 720p (1280x720 default) and 480p (854x480 PS2-era compatibility mode).
 """
 import pygame
+from game import skills as skilllib
 from game.constants import (
     GAME_TITLE, GAME_VERSION,
     TERRAIN_WATER, TERRAIN_ROAD,
@@ -229,7 +230,7 @@ class GameUI:
                 "Right-Click any object or terrain to inspect. Arrow keys / WASD / Middle-Drag to scroll camera. "
                 "Click a monster stack to ride up and fight it (battle: click cells to move/attack, W wait, D defend, 1/2/3 spells, A auto, R retreat). "
                 "Ride into the Fortress of Valenhold to build, recruit and trade (B = build in town, Esc = leave). "
-                "G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
+                "K = Hero Sheet (Disciplines), G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
             ),
             "choices": [
                 ("ok", "Resume Adventure"),
@@ -357,7 +358,7 @@ class GameUI:
             surf.blit(self.f_small.render(f"Morale +{hero.morale}  Luck +{hero.total_luck}", True, (186, 224, 152)), (nx, hy + 51))
 
         # Movement Points Bar
-        by = hy + psize + (6 if self.compact else 10)
+        by = hy + psize + (6 if self.compact else 6)
         bw = self.hero_rect.w - 16
         bh = 11 if self.compact else 14
         mp_ratio = max(0.0, min(1.0, hero.mp / float(hero.max_mp)))
@@ -377,7 +378,7 @@ class GameUI:
         surf.blit(mn_txt, (hx + bw // 2 - mn_txt.get_width() // 2, by - 1))
 
         # 4 Primary Stats Grid (ATK / DEF / PWR / KNW)
-        sy_st = by + bh + (6 if self.compact else 10)
+        sy_st = by + bh + (6 if self.compact else 6)
         stats = [("ATK", hero.attack), ("DEF", hero.defense), ("PWR", hero.spell_power), ("KNW", hero.knowledge)]
         col_w = bw // 4
         for idx, (lbl, val) in enumerate(stats):
@@ -393,6 +394,17 @@ class GameUI:
         if len(art_str) > (24 if self.compact else 30):
             art_str = art_str[: (21 if self.compact else 27)] + "..."
         surf.blit(self.f_small.render(art_str, True, (238, 206, 118) if hero.artifacts else COL_TEXT_MUTED), (hx, ay))
+
+        # v0.06 Disciplines line (only when it fits above the army strip)
+        sk_y = ay + (12 if self.compact else 15)
+        army_top = self.hero_rect.bottom - (28 if self.compact else 38) - 8
+        if sk_y + 12 <= army_top:
+            if hero.pending_picks > 0:
+                sk_txt, sk_col = "Level-up: choose a Discipline!", (255, 226, 120)
+            else:
+                sk_txt = skilllib.short_line(hero.skills, 26 if self.compact else 40) or "Disciplines: None [K]"
+                sk_col = (170, 214, 255) if hero.skills else COL_TEXT_MUTED
+            surf.blit(self.f_small.render(sk_txt, True, sk_col), (hx, sk_y))
 
         # Army strip (up to 5 troop stacks that fight beside the hero)
         army_h = 28 if self.compact else 38

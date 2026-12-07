@@ -13,6 +13,7 @@ import random
 
 import pygame
 
+from game import skills as skilllib
 from game.combat import load_creatures
 from game.constants import (
     COL_WOOD_DARK, COL_WOOD_MID, COL_GOLD_BRIGHT, COL_GOLD_DIM, COL_GOLD_SHADOW,
@@ -669,7 +670,8 @@ class TownScreen:
         surf.blit(self.f_head.render(h.name, True, COL_GOLD_BRIGHT), (x, rect.y + 10))
         surf.blit(self.f_small.render(f"{h.title}  -  Level {h.level}", True, (164, 212, 138)), (x, rect.y + 32))
         lines = [f"Attack {h.attack}   Defense {h.defense}", f"Spell Power {h.spell_power}   Knowledge {h.knowledge}",
-                 f"Mana {h.mana}/{h.max_mana}", f"Movement {h.mp:,}/{h.max_mp:,}"]
+                 f"Mana {h.mana}/{h.max_mana}   Movement {h.mp:,}/{h.max_mp:,}",
+                 "Disciplines: " + (skilllib.short_line(h.skills, 34) or "None")]
         for i, ln in enumerate(lines):
             surf.blit(self.f_small.render(ln, True, COL_TEXT_LIGHT), (x, rect.y + 54 + i * 16))
         from game.combat import SPELLS

@@ -132,6 +132,23 @@ def main():
         _pg.quit()
         return
 
+    if "--render-skill-previews" in sys.argv:
+        # Headless v0.06 screenshots for ./visuals-preview: level-up Discipline dialog and the hero HUD with skills
+        import pygame as _pg
+        out_dir = os.path.join(ROOT_DIR, "visuals-preview")
+        engine.hero.skills = {"swordcraft": 1, "pathfinding": 1}
+        engine.hero.gain_xp(engine.hero.xp_next)
+        engine.update(0.05)
+        engine.render()
+        _pg.image.save(engine.screen, os.path.join(out_dir, "levelup_disciplines.png"))
+        print("Saved skill preview: levelup_disciplines.png")
+        engine._handle_ui_action("skill:bulwark")
+        engine.render()
+        _pg.image.save(engine.screen, os.path.join(out_dir, "hud_disciplines.png"))
+        print("Saved skill preview: hud_disciplines.png")
+        _pg.quit()
+        return
+
     # Optional headless verification & visuals-preview generator hook
     if "--render-previews" in sys.argv:
         out_stage = os.path.join(ROOT_DIR, "visuals-preview", "stage_valenhold_meadow.png")

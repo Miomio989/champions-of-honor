@@ -79,6 +79,19 @@ def offer(skills, seed_text="", count=OFFER_SIZE):
     return pool[:count]
 
 
+_ROMAN = {1: "I", 2: "II", 3: "III"}
+
+
+def short_line(skills, max_chars=None):
+    """Compact one-liner such as 'Swordcraft II, Bulwark I' (empty string when nothing is learned)."""
+    parts = [f"{skill_name(k)} {_ROMAN[r]}" for k, r in sorted(skills.items(), key=lambda kv: (-kv[1], kv[0]))
+             if r > 0 and k in load_skills()["skills"]]
+    txt = ", ".join(parts)
+    if max_chars and len(txt) > max_chars:
+        txt = txt[: max_chars - 3] + "..."
+    return txt
+
+
 def sheet_lines(skills):
     """Lines for the hero sheet, strongest first."""
     out = []
