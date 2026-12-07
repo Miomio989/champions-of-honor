@@ -9,7 +9,7 @@ from game.constants import SAVES_DIR
 QUICKSAVE_FILE = os.path.join(SAVES_DIR, "quicksave.json")
 
 
-def save_game(hero, game_map, resources, calendar, cam_x, cam_y):
+def save_game(hero, game_map, resources, calendar, cam_x, cam_y, towns=None):
     os.makedirs(SAVES_DIR, exist_ok=True)
     obj_states = {
         o.obj_id: {
@@ -21,19 +21,20 @@ def save_game(hero, game_map, resources, calendar, cam_x, cam_y):
         for o in game_map.objects
     }
     data = {
-        "version": "0.04.0.0",
+        "version": "0.05.0.0",
         "hero": hero.to_dict(),
         "resources": dict(resources),
         "calendar": dict(calendar),
         "camera": {"x": cam_x, "y": cam_y},
         "objects": obj_states,
+        "towns": {tid: t.to_dict() for tid, t in (towns or {}).items()},
     }
     with open(QUICKSAVE_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     return True
 
 
-def load_game(hero, game_map, resources, calendar):
+def load_game(hero, game_map, resources, calendar, towns=None):
     if not os.path.exists(QUICKSAVE_FILE):
         return None
     with open(QUICKSAVE_FILE, "r", encoding="utf-8") as f:
@@ -54,6 +55,9 @@ def load_game(hero, game_map, resources, calendar):
             o.claimed = bool(st.get("claimed", False))
             for k, v in st.get("payload", {}).items():
                 o.payload[k] = int(v)
+    for tid, td in data.get("towns", {}).items():
+        if towns and tid in towns:
+            towns[tid].from_dict(td)
     game_map.rebuild_index()
     cam = data.get("camera", {})
     return float(cam.get("x", 0.0)), float(cam.get("y", 0.0))

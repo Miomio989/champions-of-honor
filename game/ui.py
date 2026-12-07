@@ -227,7 +227,8 @@ class GameUI:
             "body": (
                 "Controls: Left-Click tile to plot path, Left-Click again (or Space) to ride. "
                 "Right-Click any object or terrain to inspect. Arrow keys / WASD / Middle-Drag to scroll camera. "
-                "Click a monster stack to ride up and fight it (battle: click cells to move/attack, W wait, D defend, 1/2 spells, A auto, R retreat). "
+                "Click a monster stack to ride up and fight it (battle: click cells to move/attack, W wait, D defend, 1/2/3 spells, A auto, R retreat). "
+                "Ride into the Fortress of Valenhold to build, recruit and trade (B = build in town, Esc = leave). "
                 "G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
             ),
             "choices": [

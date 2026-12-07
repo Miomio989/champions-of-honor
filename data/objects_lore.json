@@ -3,7 +3,7 @@
     "name": "Fortress of Valenhold",
     "category": "Town",
     "lore": "A sturdy timber-and-stone bastion guarding the western coast of Valenhold Meadow. Its banners fly the royal azure of the Realm.",
-    "visit_text": "The garrison watchmen salute your banner from the crenellations. Town management screens are sealed in this pre-alpha chronicle, yet your Knight rests briefly by the courtyard well and restores his spirit (+10 Mana)."
+    "visit_text": "The garrison watchmen salute your banner from the crenellations and the portcullis rises: the Fortress is yours to build up, recruit from and trade in."
   },
   "windmill": {
     "name": "Old Post Windmill",

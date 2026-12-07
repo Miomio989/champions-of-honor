@@ -21,6 +21,8 @@ from game.pathfinding import resolve_click_target, find_path, compute_path_costs
 from game.save_load import save_game, load_game
 from game.combat import Battle, load_creatures, estimate_threat, threat_label
 from game.combat_ui import CombatScreen, LW
+from game.town import Town
+from game.town_ui import TownScreen
 
 
 class ChampionsEngine:
@@ -31,6 +33,8 @@ class ChampionsEngine:
         self.pending_attack = None
         self.preview_attack = None
         self._threat_cache = {}
+        self.town_screen = None
+        self.towns = {}
         pygame.init()
         pygame.display.set_caption(f"{GAME_TITLE} — {GAME_VERSION}")
         self.screen_size = start_res
@@ -70,6 +74,7 @@ class ChampionsEngine:
             "crystal": 2,
         }
         self.calendar = {"month": 1, "week": 1, "day": 1}
+        self.town_screen = None
         self.combat = None
         self.combat_obj = None
         self.pending_attack = None
@@ -98,17 +103,17 @@ class ChampionsEngine:
 
     # ------------------------------------------------------------------ v0.04: dwellings
     def _init_dwellings(self):
-        """Recruitment sites: weekly troop growth bought with gold (castle = levy, manor = nomads)."""
+        """Recruitment sites: weekly troop growth bought with gold. The Fortress is a full Town (v0.05);
+        the Nomad Manor stays a simple one-click dwelling."""
+        self.towns = {}
         for o in self.game_map.objects:
             if o.obj_type == "castle":
-                o.payload.update(recruit="levy_spearman", available=12, weekly=12)
+                self.towns[o.obj_id] = Town(o.obj_id, "Fortress of Valenhold")
             elif o.obj_type == "nomad_manor":
                 o.payload.update(recruit="nomad_spearman", available=8, weekly=8)
 
     def _visit_dwelling(self, obj, title, lore_txt):
         self.hero.stop_movement()
-        if obj.obj_type == "castle":
-            self.hero.mana = min(self.hero.max_mana, self.hero.mana + 10)
         ukey = obj.payload["recruit"]
         cr = load_creatures()[ukey]
         avail = int(obj.payload.get("available", 0))
@@ -144,6 +149,23 @@ class ChampionsEngine:
         self.audio.play_sfx("pickup_gold")
         self.renderer.add_floater(f"+{n} {cr['name']}", self.hero.gx, self.hero.gy, (160, 232, 255))
         self.ui.set_status(f"Recruited {n} {cr['name']} for {n * cr['cost']:,} Gold.", 4.0)
+
+    # ------------------------------------------------------------------ v0.05: towns
+    def _enter_town(self, obj):
+        town = self.towns.get(obj.obj_id)
+        if town is None:
+            return
+        self.hero.stop_movement()
+        self.preview_path, self.preview_costs, self.preview_goal, self.preview_attack = [], [], None, None
+        msgs = town.visit(self.hero)
+        self.audio.play_sfx("ui_click")
+        intro = " ".join(msgs) if msgs else f"Welcome to the {town.name}, Sir Aldric."
+        self.town_screen = TownScreen(self.assets, self.audio, town, self.hero, self.resources, self.calendar, intro=intro)
+
+    def _close_town(self):
+        self.town_screen = None
+        self.ui.minimap_surf = None
+        self.ui.set_status("You ride out of the Fortress. (Ride back in, or press Space on its gate, to manage the town.)", 5.0)
 
     # ------------------------------------------------------------------ v0.04: battles
     @property
@@ -330,6 +352,10 @@ class ChampionsEngine:
 
         # Daily claimed Gold Mine income
         daily_gold = 0
+        for town in self.towns.values():
+            daily_gold += town.new_day()
+            if new_week:
+                town.new_week()
         for obj in self.game_map.objects:
             if obj.claimed and obj.obj_type == "gold_mine":
                 daily_gold += int(obj.payload.get("daily_gold", 1000))
@@ -523,7 +549,10 @@ class ChampionsEngine:
             return
 
         # 12a. Recruitment dwellings (Fortress of Valenhold / Nomad Manor)
-        if obj.obj_type in ("castle", "nomad_manor"):
+        if obj.obj_type == "castle":
+            self._enter_town(obj)
+            return
+        if obj.obj_type == "nomad_manor":
             self._visit_dwelling(obj, title, lore.get("lore", visit_txt))
             return
 
@@ -586,10 +615,10 @@ class ChampionsEngine:
             self.audio.next_track()
             self.ui.set_status(f"Switched MIDI OST to: {self.audio.current_track_title}", 3.5)
         elif action == "quicksave":
-            save_game(self.hero, self.game_map, self.resources, self.calendar, self.cam_x, self.cam_y)
+            save_game(self.hero, self.game_map, self.resources, self.calendar, self.cam_x, self.cam_y, self.towns)
             self.ui.set_status("Adventure saved to ./saves/quicksave.json", 3.5)
         elif action == "quickload":
-            res = load_game(self.hero, self.game_map, self.resources, self.calendar)
+            res = load_game(self.hero, self.game_map, self.resources, self.calendar, self.towns)
             if res is not None:
                 self.cam_x, self.cam_y = res
                 self.preview_path = []
@@ -630,6 +659,9 @@ class ChampionsEngine:
             status = ""
             if obj.obj_type.startswith("creature_") and obj.payload.get("count"):
                 status = f" — {obj.payload['count']} in the pack — Threat: {self._threat_for(obj)}"
+            elif obj.obj_type == "castle" and obj.obj_id in self.towns:
+                tw = self.towns[obj.obj_id]
+                status = f" — {len(tw.built)} buildings, +{tw.income():,} Gold/day — ride in to manage"
             elif obj.claimed:
                 status = " — Owned (+1,000 Gold/day)"
             elif obj.visited:
@@ -688,6 +720,16 @@ class ChampionsEngine:
         self.preview_costs = compute_path_costs(self.game_map, start, path)
 
     def handle_events(self):
+        if self.town_screen is not None:
+            scale = LW / float(self.screen_size[0])
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
+                    self.running = False
+                elif self.town_screen is not None:
+                    self.town_screen.handle_event(ev, scale)
+                    if self.town_screen.done:
+                        self._close_town()
+            return
         if self.combat is not None:
             scale = LW / float(self.screen_size[0])
             for ev in pygame.event.get():
@@ -805,6 +847,9 @@ class ChampionsEngine:
 
     def update(self, dt):
         self.elapsed += dt
+        if self.town_screen is not None:
+            self.town_screen.update(dt)
+            return
         if self.combat is not None:
             self.combat.update(dt)
             return
@@ -850,6 +895,10 @@ class ChampionsEngine:
                 self.ui.set_status("Sir Aldric is out of movement points! Press [Enter] to End Turn.", 4.5)
 
     def render(self):
+        if self.town_screen is not None:
+            self.town_screen.draw(self.screen)
+            pygame.display.flip()
+            return
         if self.combat is not None:
             self.combat.draw(self.screen)
             pygame.display.flip()
