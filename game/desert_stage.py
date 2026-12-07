@@ -68,6 +68,9 @@ def build_sunscorch(gm):
         payload={"artifact_id": "fortune_clover"})
     add("art_shield", "lion_shield", "pickups", "lion_shield", 24.0, 20.0, trigger=[(24, 20)],
         payload={"artifact_id": "lion_shield"})
+    # v0.08 Relic Caches (one named artifact each)
+    add("relic_nw", "relic_cache", "pickups", "relic_cache", 4.0, 6.0, trigger=[(4, 6)], payload={"artifact_id": "warden_signet"})
+    add("relic_ne", "relic_cache", "pickups", "relic_cache", 27.0, 9.0, trigger=[(27, 9)], payload={"artifact_id": "clear_thought_circlet"})
     add("res_gold_d", "gold_pile", "pickups", "gold_pile", 15.0, 21.0, trigger=[(15, 21)],
         payload={"resource": "gold", "amount": 1000})
     add("res_wood_d", "wood_pile", "pickups", "wood_pile", 13.0, 20.0, trigger=[(13, 21)],

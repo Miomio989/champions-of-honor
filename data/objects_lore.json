@@ -253,5 +253,11 @@
     "category": "Mine",
     "lore": "A timber-framed cave mouth glowing violet from within, as mana crystals as tall as pines burst through the knoll. Yields +1 Crystal each day once claimed.",
     "visit_text": "The lantern-bearers lower their eyes as your blue standard is planted beside the glowing arch. A shard of living mana crystal will be carted out for you every dawn (+1 Crystal per day)."
+  },
+  "relic_cache": {
+    "name": "Relic Cache",
+    "category": "Artifact Cache",
+    "lore": "A moss-streaked plinth of the old Warden-Lords bearing an azure reliquary sealed with a rose-gem clasp. A pale light rises from it day and night; whatever sleeps inside is waiting for a worthy bearer.",
+    "visit_text": "The rose-gem clasp parts at your touch and the reliquary swings open in a wash of light."
   }
 }

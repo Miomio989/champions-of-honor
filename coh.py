@@ -216,6 +216,22 @@ def main():
             sheet.blit(ic, (x, y))
         _pg.image.save(sheet, os.path.join(out_dir, "artifact_icons.png"))
         print("Saved gear preview: artifact_icons.png")
+        from game.constants import grid_to_world as _g2w
+        engine.set_stage("valenhold")
+        engine.hero.gx, engine.hero.gy = 18, 7
+        engine.hero.vis_gx, engine.hero.vis_gy = 18.0, 7.0
+        engine._center_camera_on_hero()
+        engine.update(0.05)
+        engine.render()
+        _pg.image.save(engine.screen, os.path.join(out_dir, "relic_cache_map.png"))
+        print("Saved gear preview: relic_cache_map.png")
+        engine.hero.gx, engine.hero.gy = 19, 6
+        engine.hero.vis_gx, engine.hero.vis_gy = 19.0, 6.0
+        engine.hero.equipment["neck"] = "fortune_clover"
+        engine._trigger_arrival((19, 6))
+        engine.render()
+        _pg.image.save(engine.screen, os.path.join(out_dir, "relic_cache_opened.png"))
+        print("Saved gear preview: relic_cache_opened.png")
         _pg.quit()
         return
 

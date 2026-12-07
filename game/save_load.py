@@ -21,7 +21,7 @@ def save_game(hero, game_map, resources, calendar, cam_x, cam_y, towns=None):
         for o in game_map.objects
     }
     data = {
-        "version": "0.07.0.0",
+        "version": "0.08.0.0",
         "hero": hero.to_dict(),
         "resources": dict(resources),
         "calendar": dict(calendar),

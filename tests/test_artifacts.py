@@ -31,6 +31,30 @@ class TestArtifactData(unittest.TestCase):
             self.assertIn(art.get(aid)["slot"], GLYPHS)
 
 
+class TestRelicCaches(unittest.TestCase):
+    def test_caches_are_reachable_and_valid_on_both_stages(self):
+        from game.map_data import GameMap
+        from game.pathfinding import find_path
+        for stage in ("valenhold", "desert"):
+            gm = GameMap(stage)
+            caches = [o for o in gm.objects if o.obj_type == "relic_cache"]
+            self.assertGreaterEqual(len(caches), 2, stage)
+            for o in caches:
+                self.assertTrue(art.exists(o.payload["artifact_id"]), o.obj_id)
+                self.assertTrue(find_path(gm, gm.hero_start, o.trigger_tiles[0]), f"{stage}:{o.obj_id} unreachable")
+
+    def test_every_artifact_can_be_found(self):
+        """Every artifact is placed somewhere: a map pickup, a relic cache or a monster drop."""
+        from game.map_data import GameMap
+        found = set()
+        for stage in ("valenhold", "desert"):
+            for o in GameMap(stage).objects:
+                for k in ("artifact_id", "drop"):
+                    if k in o.payload:
+                        found.add(o.payload[k])
+        self.assertEqual(found, set(art.all_ids()))
+
+
 class TestEquipRules(unittest.TestCase):
     def test_acquire_equip_swap_unequip(self):
         eq, bp = {}, []

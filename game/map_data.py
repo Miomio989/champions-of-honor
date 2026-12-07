@@ -225,6 +225,12 @@ class GameMap:
             ax=9.4, ay=15.0, trigger=[(9, 15)],
             payload={"gold": 1000, "xp": 500})
 
+        # v0.08 Relic Caches: sealed reliquaries, each holding one named artifact (see data/artifacts.json)
+        for oid, rx, ry, aid in (("relic_ne", 19, 6, "dawn_orb_pendant"), ("relic_sw", 4, 15, "oathkeeper_blade"),
+                                 ("relic_se", 20, 15, "swift_hours_ring")):
+            add(oid, "relic_cache", "pickups", "relic_cache", ax=float(rx), ay=float(ry), trigger=[(rx, ry)],
+                payload={"artifact_id": aid})
+
         # Campfire (glowing cleanly in open meadow east of Fountain & south of Gold Mine!)
         add("campfire_mid", "campfire", "pickups", "campfire",
             ax=12.4, ay=7.8, trigger=[(12, 8)],

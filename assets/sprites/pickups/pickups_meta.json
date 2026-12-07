@@ -109,5 +109,14 @@
     "anchor_x": 48,
     "anchor_y": 76,
     "fps": 10.0
+  },
+  "relic_cache": {
+    "file": "relic_cache_sheet.png",
+    "w": 100,
+    "h": 116,
+    "frames": 12,
+    "fps": 8.0,
+    "anchor_x": 50,
+    "anchor_y": 84
   }
 }
