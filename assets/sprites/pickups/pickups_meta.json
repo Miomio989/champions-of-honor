@@ -40,7 +40,7 @@
     "h": 96,
     "frames": 1,
     "anchor_x": 50,
-    "anchor_y": 58
+    "anchor_y": 59
   },
   "gold_pile": {
     "file": "gold_pile.png",
@@ -64,7 +64,7 @@
     "h": 88,
     "frames": 1,
     "anchor_x": 48,
-    "anchor_y": 51
+    "anchor_y": 52
   },
   "crystal_cluster": {
     "file": "crystal_cluster.png",
