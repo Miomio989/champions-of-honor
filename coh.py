@@ -187,6 +187,38 @@ def main():
         _pg.quit()
         return
 
+    if "--render-gear-previews" in sys.argv:
+        # Headless v0.08 screenshots for ./visuals-preview: the Inventory screen, an icon sheet of every artifact
+        import pygame as _pg
+        from game import artifacts as _art
+        from game.inventory_ui import InventoryScreen, make_icon
+        out_dir = os.path.join(ROOT_DIR, "visuals-preview")
+        h = engine.hero
+        h.gain_xp(h.xp_next)
+        for aid in ("lionheart_cuirass", "lion_shield", "ironbrow_helm", "oathkeeper_blade", "fortune_clover", "courier_boots",
+                    "warden_signet", "starweave_robe", "tusk_mace", "clear_thought_circlet", "dawn_orb_pendant", "resolve_plate"):
+            h.pick_up_artifact(aid)
+        surf = _pg.Surface((1280, 720))
+        inv = InventoryScreen(engine.assets, engine.audio, h)
+        inv.sel = ("pack", 1)
+        inv.toast = ["Dunestalker's Tusk Mace is worn; Oathkeeper Blade goes back to the pack.", 9.0, (150, 232, 150)]
+        inv.mouse = (700, 600)
+        inv.render(surf)
+        _pg.image.save(surf, os.path.join(out_dir, "inventory_screen.png"))
+        print("Saved gear preview: inventory_screen.png")
+        ids = _art.all_ids()
+        sheet = _pg.Surface((8 * 104 + 8, 2 * 104 + 8))
+        sheet.fill((40, 28, 18))
+        for i, aid in enumerate(ids):
+            ic = make_icon(aid=aid, size=96)
+            x, y = 8 + (i % 8) * 104, 8 + (i // 8) * 104
+            _pg.draw.rect(sheet, (26, 18, 12), (x - 2, y - 2, 100, 100))
+            sheet.blit(ic, (x, y))
+        _pg.image.save(sheet, os.path.join(out_dir, "artifact_icons.png"))
+        print("Saved gear preview: artifact_icons.png")
+        _pg.quit()
+        return
+
     # Optional headless verification & visuals-preview generator hook
     if "--render-previews" in sys.argv:
         out_stage = os.path.join(ROOT_DIR, "visuals-preview", "stage_valenhold_meadow.png")

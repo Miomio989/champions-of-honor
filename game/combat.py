@@ -49,7 +49,7 @@ def hero_battle_stats(hero):
     """Convert adventure-map hero attributes into a battlefield stack definition."""
     return {
         "name": hero.name, "tier": 0, "sprite": "hero", "tint": None,
-        "attack": hero.attack, "defense": hero.defense,
+        "attack": hero.total_attack, "defense": hero.total_defense,
         "min_dmg": 4 + hero.level // 2, "max_dmg": 8 + hero.level,
         "hp": 40 + 8 * hero.level, "speed": 7, "initiative": 10,
         "abilities": [], "xp": 0, "gold_drop": 0, "cost": 0,
@@ -161,7 +161,7 @@ class Battle:
         self.fled = False
         self.hero = hero
         self.mana = hero.mana if hero is not None else 0
-        self.spell_power = hero.spell_power if hero is not None else 0
+        self.spell_power = hero.total_spell_power if hero is not None else 0
         self.xp_earned = 0
         self.kills = {}
         self._uid = 0

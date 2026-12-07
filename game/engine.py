@@ -23,8 +23,10 @@ from game.combat import Battle, load_creatures, estimate_threat, threat_label
 from game.combat_ui import CombatScreen, LW
 from game.town import Town
 from game.town_ui import TownScreen
+from game.inventory_ui import InventoryScreen
 from game import skills as skilllib
 from game import mines as mineslib
+from game import artifacts as artlib
 
 
 class ChampionsEngine:
@@ -36,6 +38,7 @@ class ChampionsEngine:
         self.preview_attack = None
         self._threat_cache = {}
         self.town_screen = None
+        self.inventory_screen = None
         self.towns = {}
         pygame.init()
         pygame.display.set_caption(f"{GAME_TITLE} — {GAME_VERSION}")
@@ -77,6 +80,7 @@ class ChampionsEngine:
         }
         self.calendar = {"month": 1, "week": 1, "day": 1}
         self.town_screen = None
+        self.inventory_screen = None
         self.combat = None
         self.combat_obj = None
         self.pending_attack = None
@@ -182,7 +186,7 @@ class ChampionsEngine:
 
     def _threat_for(self, obj):
         key = (obj.obj_id, obj.payload["count"], tuple(map(tuple, self.hero.army)), self.hero.level,
-               self.hero.attack, self.hero.defense)
+               self.hero.total_attack, self.hero.total_defense, self.hero.total_spell_power)
         if key not in self._threat_cache:
             p = estimate_threat(self.hero.army_units(), [(obj.payload["ukey"], obj.payload["count"])], self.hero)
             self._threat_cache[key] = threat_label(p)
@@ -285,7 +289,8 @@ class ChampionsEngine:
                 h.wounded = True
                 lines.append("Sir Aldric was struck down in the melee: he is wounded and cannot ride or cast until the next dawn.")
             if leveled:
-                lines.append(f"LEVEL UP! Sir Aldric reaches Level {h.level} (Attack {h.attack}, Defense {h.defense}, Power {h.spell_power}, Knowledge {h.knowledge}).")
+                lines.append(f"LEVEL UP! Sir Aldric reaches Level {h.level} (Attack {h.total_attack}, Defense {h.total_defense}, Power {h.total_spell_power}, Knowledge {h.total_knowledge}).")
+            self._claim_drop(obj, lines)
             self.audio.play_sfx("pickup_artifact", 0.6)
             self.ui.open_info_modal("Victory!", " ".join(lines), "Battle Won")
         else:
@@ -423,18 +428,13 @@ class ChampionsEngine:
             )
             return
 
-        # 3. Golden Cuirass Artifact
-        if obj.obj_type in ("golden_armor", "plate_cuirass", "archmage_robe", "clover_of_fortune", "lion_shield"):
+        # 3. Artifacts (v0.08): worn at once when the slot is free, otherwise carried in the backpack
+        if obj.obj_type in ("golden_armor", "plate_cuirass", "archmage_robe", "clover_of_fortune", "lion_shield", "relic_cache"):
             self.hero.stop_movement()
-            art = obj.payload.get("artifact", "Cuirass of the Lionheart")
-            self.hero.artifacts.append(art)
-            self.hero.attack += int(obj.payload.get("attack", 1))
-            self.hero.defense += int(obj.payload.get("defense", 2))
-            obj.collected = True
-            self.game_map.rebuild_index()
-            self.audio.play_sfx("pickup_artifact")
-            self.renderer.add_floater(f"Equipped {art}!", tile[0], tile[1], (255, 220, 96))
-            self.ui.open_info_modal(title, visit_txt, "Legendary Artifact Acquired")
+            aid = obj.payload.get("artifact_id") or artlib.legacy_id(obj.payload.get("artifact", ""))
+            if not aid or not artlib.exists(aid):
+                return
+            self._pick_up_artifact_object(obj, aid, tile, title, visit_txt)
             return
 
         # 4. Campfire Pickup
@@ -618,7 +618,7 @@ class ChampionsEngine:
                 self.ui.open_info_modal(
                     f"Level Up! (Level {self.hero.level})",
                     f"Sir Aldric has risen to Level {self.hero.level}! Your martial prowess grows stronger.",
-                    f"Attack: {self.hero.attack}  |  Defense: {self.hero.defense}",
+                    f"Attack: {self.hero.total_attack}  |  Defense: {self.hero.total_defense}",
                 )
         elif action.startswith("skill:"):
             key = action.split(":", 1)[1]
@@ -628,6 +628,9 @@ class ChampionsEngine:
                 self.audio.play_sfx("shrine_magic", 0.6)
                 self.renderer.add_floater(f"{skilllib.skill_name(key)}: {skilllib.rank_name(rank)}!", self.hero.gx, self.hero.gy, (182, 232, 255))
                 self.ui.set_status(f"{self.hero.name} learns {skilllib.skill_name(key)} ({skilllib.rank_name(rank)}).", 4.0)
+        elif action == "inventory":
+            self.ui.close_modal()
+            self._open_inventory()
         elif action == "end_turn":
             self._end_turn()
         elif action == "center_hero":
@@ -682,7 +685,7 @@ class ChampionsEngine:
         self.ui.open_choice_modal(
             f"Level {h.level}: Choose a Discipline",
             " ".join(lines),
-            f"{h.name} - Attack {h.attack}, Defense {h.defense}, Power {h.spell_power}, Knowledge {h.knowledge}",
+            f"{h.name} - Attack {h.total_attack}, Defense {h.total_defense}, Power {h.total_spell_power}, Knowledge {h.total_knowledge}",
             choices, kind="skill")
 
     def _open_kingdom_overview(self):
@@ -699,9 +702,53 @@ class ChampionsEngine:
         body = (" ".join(lines) if lines else "No Disciplines learned yet: every new level grants a choice of three.")
         self.ui.open_info_modal(
             f"{h.name}, {h.title}",
-            f"Level {h.level} ({h.xp:,}/{h.xp_next:,} XP). Attack {h.attack}, Defense {h.defense}, Spell Power {h.spell_power}, "
-            f"Knowledge {h.knowledge}, Luck {h.total_luck:+d}. Disciplines: {body}",
+            f"Level {h.level} ({h.xp:,}/{h.xp_next:,} XP). Attack {h.total_attack}, Defense {h.total_defense}, Spell Power {h.total_spell_power}, "
+            f"Knowledge {h.total_knowledge}, Luck {h.total_luck:+d}. Disciplines: {body}  Artifacts: "
+            + (", ".join(h.artifacts) if h.artifacts else "none") + " ([I] opens the Inventory).",
             "Hero Sheet")
+
+    def _pick_up_artifact_object(self, obj, aid, tile, title, visit_txt):
+        art = artlib.get(aid)
+        if not artlib.can_carry(self.hero.equipment, self.hero.backpack, aid):
+            self.audio.play_sfx("ui_denied")
+            self.ui.open_info_modal(art["name"], f"Your backpack is full ({artlib.backpack_size()} artifacts). "
+                                    "Open the Inventory [I], take something off... or leave something behind, then come back for it.",
+                                    "Backpack Full")
+            return
+        result = self.hero.pick_up_artifact(aid)
+        obj.collected = True
+        self.game_map.rebuild_index()
+        self.audio.play_sfx("pickup_artifact")
+        verb = "Equipped" if result == "worn" else "Packed"
+        self.renderer.add_floater(f"{verb} {art['name']}!", tile[0], tile[1], (255, 220, 96))
+        where = ("It is worn at once." if result == "worn" else
+                 f"Your {artlib.slot_name(art['slot']).lower()} slot is taken, so it goes into the backpack. Press [I] to change gear.")
+        self.ui.open_info_modal(art["name"], f"{visit_txt} {where} ({artlib.format_mods(art['mods'])})",
+                                "Artifact Acquired - " + art["rarity"].title())
+
+    def _claim_drop(self, obj, lines):
+        """A routed neutral stack may drop an artifact (payload 'drop' = artifact id)."""
+        aid = obj.payload.get("drop")
+        if not aid or not artlib.exists(aid):
+            return None
+        art = artlib.get(aid)
+        if not artlib.can_carry(self.hero.equipment, self.hero.backpack, aid):
+            lines.append(f"Among the spoils lies the {art['name']}, but your backpack is full and you must leave it.")
+            return None
+        result = self.hero.pick_up_artifact(aid)
+        lines.append(f"Among the spoils you find the {art['name']} ({artlib.format_mods(art['mods'])})! "
+                     + ("You put it on at once." if result == "worn" else "It goes into your backpack."))
+        self.renderer.add_floater(f"{art['name']}!", self.hero.gx, self.hero.gy, (255, 220, 96))
+        return aid
+
+    def _open_inventory(self):
+        self.hero.stop_movement()
+        self.audio.play_sfx("ui_click", 0.55)
+        self.inventory_screen = InventoryScreen(self.assets, self.audio, self.hero)
+
+    def _close_inventory(self):
+        self.inventory_screen = None
+        self.ui.set_status("Gear updated. [I] reopens the Inventory.", 3.0)
 
     def _consume_object(self, obj_id):
         for o in self.game_map.objects:
@@ -785,6 +832,16 @@ class ChampionsEngine:
         self.preview_costs = compute_path_costs(self.game_map, start, path)
 
     def handle_events(self):
+        if self.inventory_screen is not None:
+            scale = LW / float(self.screen_size[0])
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
+                    self.running = False
+                else:
+                    self.inventory_screen.handle_event(ev, scale)
+                    if self.inventory_screen is not None and self.inventory_screen.done:
+                        self._close_inventory()
+            return
         if self.town_screen is not None:
             scale = LW / float(self.screen_size[0])
             for ev in pygame.event.get():
@@ -837,6 +894,8 @@ class ChampionsEngine:
                     self.show_walkability = not self.show_walkability
                 elif ev.key == pygame.K_k:
                     self._open_hero_sheet()
+                elif ev.key == pygame.K_i:
+                    self._open_inventory()
                 elif ev.key == pygame.K_o:
                     self._open_kingdom_overview()
                 elif ev.key == pygame.K_TAB:
@@ -922,6 +981,9 @@ class ChampionsEngine:
 
     def update(self, dt):
         self.elapsed += dt
+        if self.inventory_screen is not None:
+            self.inventory_screen.update(dt)
+            return
         if self.town_screen is not None:
             self.town_screen.update(dt)
             return
@@ -974,6 +1036,10 @@ class ChampionsEngine:
                 self.ui.set_status("Sir Aldric is out of movement points! Press [Enter] to End Turn.", 4.5)
 
     def render(self):
+        if self.inventory_screen is not None:
+            self.inventory_screen.draw(self.screen)
+            pygame.display.flip()
+            return
         if self.town_screen is not None:
             self.town_screen.draw(self.screen)
             pygame.display.flip()

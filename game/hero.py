@@ -6,6 +6,7 @@ from typing import List, Tuple
 from game.constants import HERO_BASE_MP, DELTA_TO_DIR
 from game.pathfinding import step_cost
 from game import skills as skilllib
+from game import artifacts as artlib
 
 
 class Hero:
@@ -35,7 +36,9 @@ class Hero:
         # v0.06 Disciplines: {skill_key: rank 1..3}; one pick is granted per level gained
         self.skills = {}
         self.pending_picks = 0
-        self.artifacts: List[str] = []
+        # v0.08 equipment: {slot: artifact_id} worn + backpack of spare artifact ids
+        self.equipment = {}
+        self.backpack: List[str] = []
         self.spells: List[str] = ["lance", "ward"]   # grows via the Mage Guild (v0.05)
 
         # Army: up to MAX_ARMY_SLOTS stacks of [creature_key, count] (the hero fights beside them)
@@ -71,10 +74,37 @@ class Hero:
     def set_army(self, units):
         self.army = [[k, int(n)] for k, n in units if n > 0]
 
+    # ---- v0.08 artifacts: attack / defense / spell_power / knowledge / luck stay the BASE values
+    # (level-ups, shrines); the total_* properties add everything worn.
+    def art_bonus(self, key):
+        return artlib.bonuses(self.equipment).get(key, 0)
+
+    @property
+    def artifacts(self):
+        """Names of every artifact carried (worn first, then the backpack)."""
+        return artlib.owned_names(self.equipment, self.backpack)
+
+    @property
+    def total_attack(self):
+        return max(0, self.attack + self.art_bonus("attack"))
+
+    @property
+    def total_defense(self):
+        return max(0, self.defense + self.art_bonus("defense"))
+
+    @property
+    def total_spell_power(self):
+        return max(0, self.spell_power + self.art_bonus("spell_power"))
+
+    @property
+    def total_knowledge(self):
+        return max(0, self.knowledge + self.art_bonus("knowledge"))
+
     @property
     def max_mp(self):
-        """Daily movement allowance including the Pathfinding discipline."""
-        return int(self._base_max_mp * (1.0 + skilllib.bonus(self.skills, "movement")))
+        """Daily movement allowance including the Pathfinding discipline and artifacts."""
+        base = int(self._base_max_mp * (1.0 + skilllib.bonus(self.skills, "movement")))
+        return base + int(self.art_bonus("movement"))
 
     @max_mp.setter
     def max_mp(self, value):
@@ -82,16 +112,16 @@ class Hero:
 
     @property
     def max_mana(self):
-        return self.knowledge * 10 + int(skilllib.bonus(self.skills, "max_mana"))
+        return self.total_knowledge * 10 + int(skilllib.bonus(self.skills, "max_mana")) + int(self.art_bonus("max_mana"))
 
     @property
     def total_luck(self):
         """Luck from shrines plus the Fortune's Favour discipline."""
-        return self.luck + int(skilllib.bonus(self.skills, "luck"))
+        return self.luck + int(skilllib.bonus(self.skills, "luck")) + int(self.art_bonus("luck"))
 
     @property
     def daily_gold_bonus(self):
-        return int(skilllib.bonus(self.skills, "daily_gold"))
+        return int(skilllib.bonus(self.skills, "daily_gold")) + int(self.art_bonus("daily_gold"))
 
     def skill_rank(self, key):
         return self.skills.get(key, 0)
@@ -110,6 +140,30 @@ class Hero:
             if key == "arcana":
                 self.mana += 10   # the study pays off at once
         return rank
+
+    # ---- v0.08 equipment actions
+    def pick_up_artifact(self, aid):
+        """Returns "worn", "pack" or "full".  Keeps the movement points ratio when gear changes the allowance."""
+        res = artlib.acquire(self.equipment, self.backpack, aid)
+        return res
+
+    def equip_artifact(self, aid):
+        before = self.max_mp
+        ok, msg = artlib.equip(self.equipment, self.backpack, aid)
+        self._gear_changed(before)
+        return ok, msg
+
+    def unequip_artifact(self, slot):
+        before = self.max_mp
+        ok, msg = artlib.unequip(self.equipment, self.backpack, slot)
+        self._gear_changed(before)
+        return ok, msg
+
+    def _gear_changed(self, max_mp_before):
+        """Today's movement follows the allowance (boots grant their points at once); mana is capped."""
+        self.mp = max(0, min(self.max_mp, self.mp + (self.max_mp - max_mp_before)))
+        if self.mana > self.max_mana:
+            self.mana = self.max_mana
 
     def gain_xp(self, amount):
         self.xp += amount
@@ -195,7 +249,8 @@ class Hero:
             "attack": self.attack, "defense": self.defense,
             "spell_power": self.spell_power, "knowledge": self.knowledge,
             "mana": self.mana, "morale": self.morale, "luck": self.luck,
-            "mp": self.mp, "max_mp": self._base_max_mp, "artifacts": list(self.artifacts),
+            "mp": self.mp, "max_mp": self._base_max_mp,
+            "equipment": dict(self.equipment), "backpack": list(self.backpack),
             "spells": list(self.spells),
             "skills": dict(self.skills), "pending_picks": self.pending_picks,
             "army": [list(a) for a in self.army], "wounded": self.wounded,
@@ -221,9 +276,25 @@ class Hero:
         self.max_mp = int(d.get("max_mp", HERO_BASE_MP))
         self.skills = {str(k): int(v) for k, v in d.get("skills", {}).items() if int(v) > 0}
         self.pending_picks = int(d.get("pending_picks", 0))
-        self.artifacts = list(d.get("artifacts", []))
+        self.equipment = {str(k): str(v) for k, v in d.get("equipment", {}).items() if artlib.exists(str(v))}
+        self.backpack = [str(a) for a in d.get("backpack", []) if artlib.exists(str(a))]
+        if "equipment" not in d and d.get("artifacts"):
+            self._migrate_legacy_artifacts(d["artifacts"])
         self.spells = [str(x) for x in d.get("spells", ["lance", "ward"])]
         self.army = [[str(k), int(n)] for k, n in d.get("army", [["levy_spearman", 12]])]
         self.wounded = bool(d.get("wounded", False))
         self.move_queue.clear()
         self.moving = False
+
+    def _migrate_legacy_artifacts(self, names):
+        """Saves before v0.08 stored artifact NAMES and had already added their stats to the base values:
+        take those stats back out and put the artifacts into the new equipment system."""
+        for nm in names:
+            aid = artlib.legacy_id(nm)
+            if aid is None:
+                continue
+            atk, dfn = artlib.LEGACY_STATS.get(aid, (0, 0))
+            self.attack = max(0, self.attack - atk)
+            self.defense = max(0, self.defense - dfn)
+            if not artlib.owns(self.equipment, self.backpack, aid):
+                artlib.acquire(self.equipment, self.backpack, aid)

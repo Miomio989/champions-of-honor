@@ -1,0 +1,98 @@
+{
+  "_comment": "Artifacts of Valenhold (v0.08). 'mods' keys: attack, defense, spell_power, knowledge, luck, movement (flat movement points per day), max_mana (flat), daily_gold. 'rarity': common | rare | relic. Sets grant a bonus once enough pieces are worn together.",
+  "slots": {
+    "helm": "Helm", "neck": "Neck", "armor": "Armor", "cloak": "Cloak",
+    "weapon": "Weapon", "shield": "Shield", "ring": "Ring", "boots": "Boots"
+  },
+  "slot_order": ["helm", "neck", "cloak", "weapon", "armor", "shield", "ring", "boots"],
+  "backpack_size": 12,
+  "artifacts": {
+    "lionheart_cuirass": {
+      "name": "Cuirass of the Lionheart", "slot": "armor", "rarity": "relic", "legacy": "Cuirass of the Lionheart",
+      "mods": {"attack": 1, "defense": 2},
+      "desc": "A radiant plate cuirass forged by the first paladins of the Crown Isles. The golden lion on its chest has never once been dented."
+    },
+    "resolve_plate": {
+      "name": "Plate Cuirass of Resolve", "slot": "armor", "rarity": "common", "legacy": "Plate Cuirass of Resolve",
+      "mods": {"defense": 2},
+      "desc": "Heavy polished steel with riveted pauldrons. It will not make a legend of its wearer, but it will keep him alive to become one."
+    },
+    "starweave_robe": {
+      "name": "Archmage's Starweave Robe", "slot": "cloak", "rarity": "rare", "legacy": "Archmage's Starweave Robe",
+      "mods": {"knowledge": 2, "spell_power": 1},
+      "desc": "A violet robe woven with starlight thread. Whoever wears it hears the Weave humming just beneath the hearing of ordinary men."
+    },
+    "fortune_clover": {
+      "name": "Four-Leaf Clover of Fortune", "slot": "neck", "rarity": "rare", "legacy": "Four-Leaf Clover of Fortune",
+      "mods": {"luck": 2},
+      "desc": "A perfect four-leaf clover, sealed in glass and strung on a silver chain. It never wilts, and neither does the wearer's luck."
+    },
+    "lion_shield": {
+      "name": "Lion Crest Shield", "slot": "shield", "rarity": "rare", "legacy": "Lion Crest Shield",
+      "mods": {"defense": 3},
+      "desc": "A crimson heater shield bearing a rampant golden lion, the old blazon of the Warden-Lords."
+    },
+    "ironbrow_helm": {
+      "name": "Ironbrow Greathelm", "slot": "helm", "rarity": "common",
+      "mods": {"defense": 2},
+      "desc": "A dwarf-forged greathelm with a heavy brow-guard. Arrows go looking for softer targets."
+    },
+    "clear_thought_circlet": {
+      "name": "Circlet of Clear Thought", "slot": "helm", "rarity": "rare",
+      "mods": {"knowledge": 2},
+      "desc": "A thin moonsilver circlet set with a single pale gem. Worries slide off it like rain off slate."
+    },
+    "oathkeeper_blade": {
+      "name": "Oathkeeper Blade", "slot": "weapon", "rarity": "rare",
+      "mods": {"attack": 2, "luck": 1},
+      "desc": "A straight blade whose edge is said to find its mark for those who keep their word."
+    },
+    "tusk_mace": {
+      "name": "Dunestalker's Tusk Mace", "slot": "weapon", "rarity": "common",
+      "mods": {"attack": 3},
+      "desc": "A club of sun-bleached bone torn from a Dunestalker Brute. Crude, heavy and very persuasive."
+    },
+    "basilisk_staff": {
+      "name": "Basilisk-Glass Staff", "slot": "weapon", "rarity": "rare",
+      "mods": {"spell_power": 3},
+      "desc": "A staff capped with glass fused from sand by a basilisk's stare. Spells cast through it burn twice as bright."
+    },
+    "dawn_orb_pendant": {
+      "name": "Pendant of the Dawn Orb", "slot": "neck", "rarity": "rare",
+      "mods": {"max_mana": 20, "spell_power": 1},
+      "desc": "A rose-crystal sliver chipped from the Obelisk of the Dawn Orb. It drinks the daylight and gives it back as Mana."
+    },
+    "warden_signet": {
+      "name": "Signet of the Warden-Lords", "slot": "ring", "rarity": "relic",
+      "mods": {"daily_gold": 250},
+      "desc": "A heavy gold seal-ring. Every tax-reeve in the Realm will honour it, and some will even pay out on time."
+    },
+    "swift_hours_ring": {
+      "name": "Ring of Swift Hours", "slot": "ring", "rarity": "common",
+      "mods": {"movement": 200},
+      "desc": "A plain iron band engraved with tiny hourglasses. The day seems a little longer while it is worn."
+    },
+    "courier_boots": {
+      "name": "Boots of the Dune Courier", "slot": "boots", "rarity": "common",
+      "mods": {"movement": 300},
+      "desc": "Soft goatskin boots, light as slippers, cut for crossing sand without sinking."
+    },
+    "mirage_veil": {
+      "name": "Mirage Veil", "slot": "cloak", "rarity": "relic",
+      "mods": {"defense": 1, "luck": 1},
+      "desc": "A shimmering veil that shows the beholder somewhere a little to the left of the wearer. Blows arrive a heartbeat late."
+    }
+  },
+  "sets": {
+    "lionheart_regalia": {
+      "name": "Lionheart Regalia", "pieces": ["lionheart_cuirass", "lion_shield", "ironbrow_helm"],
+      "bonus_at": {"2": {"defense": 1}, "3": {"attack": 2, "defense": 2}},
+      "desc": "The war-gear of the old Lion Wardens. Two pieces grant +1 Defense; the full regalia grants +2 Attack and +2 Defense."
+    },
+    "sage_of_the_veil": {
+      "name": "Raiment of the Veil Sage", "pieces": ["starweave_robe", "clear_thought_circlet", "dawn_orb_pendant"],
+      "bonus_at": {"2": {"knowledge": 1}, "3": {"spell_power": 2, "max_mana": 20}},
+      "desc": "The scholar's vestments. Two pieces grant +1 Knowledge; the full raiment grants +2 Spell Power and +20 Mana."
+    }
+  }
+}

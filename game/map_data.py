@@ -208,7 +208,7 @@ class GameMap:
         # Golden Cuirass Artifact (open meadow NE of Castle & east of North Mountains)
         add("artifact_cuirass", "golden_armor", "pickups", "golden_armor",
             ax=6.0, ay=5.8, trigger=[(6, 6)],
-            payload={"artifact": "Cuirass of the Lionheart", "attack": 1, "defense": 2})
+            payload={"artifact_id": "lionheart_cuirass"})
 
         # Treasure Chest #1 (open grass cleanly between Castle right tower & Fountain!)
         add("chest_north", "treasure_chest", "pickups", "treasure_chest",

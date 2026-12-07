@@ -7,6 +7,13 @@ NEUTRAL creatures (no flags, no mechanics yet).
 from game.constants import TERRAIN_SAND
 
 
+# v0.08 artifact spoils of the neutral stacks (creature key -> artifact id, see data/artifacts.json)
+DROPS = {
+    "dune_brute": "tusk_mace", "emerald_basilisk": "basilisk_staff", "prism_unicorn": "mirage_veil",
+    "sand_squid": "courier_boots", "dune_jackal": "swift_hours_ring", "carrion_vulture": "ironbrow_helm",
+}
+
+
 def build_sunscorch(gm):
     from game.map_data import MapObject
     gm.width = gm.height = 30
@@ -54,13 +61,13 @@ def build_sunscorch(gm):
 
     # ---- artifacts
     add("art_cuirass", "plate_cuirass", "pickups", "plate_cuirass", 14.0, 17.0, trigger=[(14, 17)],
-        payload={"artifact": "Plate Cuirass of Resolve", "attack": 0, "defense": 2})
+        payload={"artifact_id": "resolve_plate"})
     add("art_robe", "archmage_robe", "pickups", "archmage_robe", 18.0, 24.0, trigger=[(18, 24)],
-        payload={"artifact": "Archmage's Starweave Robe", "attack": 1, "defense": 1})
+        payload={"artifact_id": "starweave_robe"})
     add("art_clover", "clover_of_fortune", "pickups", "clover_of_fortune", 21.0, 25.0, trigger=[(21, 25)],
-        payload={"artifact": "Four-Leaf Clover of Fortune", "attack": 1, "defense": 1})
+        payload={"artifact_id": "fortune_clover"})
     add("art_shield", "lion_shield", "pickups", "lion_shield", 24.0, 20.0, trigger=[(24, 20)],
-        payload={"artifact": "Lion Crest Shield", "attack": 0, "defense": 3})
+        payload={"artifact_id": "lion_shield"})
     add("res_gold_d", "gold_pile", "pickups", "gold_pile", 15.0, 21.0, trigger=[(15, 21)],
         payload={"resource": "gold", "amount": 1000})
     add("res_wood_d", "wood_pile", "pickups", "wood_pile", 13.0, 20.0, trigger=[(13, 21)],
@@ -83,5 +90,8 @@ def build_sunscorch(gm):
                                             ("carrion_vulture", 19, 18, 0.5, 14), ("prism_unicorn", 19, 12, 0.2, 3),
                                             ("emerald_basilisk", 21, 9, 0.7, 6), ("nomad_spearman", 16, 23, 0.4, 16),
                                             ("sand_imp", 26, 16, 0.6, 36)]):
+        payload = {"neutral": True, "ukey": key, "count": n}
+        if key in DROPS:
+            payload["drop"] = DROPS[key]       # v0.08: the routed stack leaves this artifact behind
         add(f"creature_{key}", "creature_" + key, "creatures", key, x, y, [(x, y)], bias=0.15,
-            payload={"neutral": True, "ukey": key, "count": n}, phase=ph)
+            payload=payload, phase=ph)

@@ -129,8 +129,10 @@ class GameUI:
         self.buttons["end_turn"] = (pygame.Rect(sx, y, inner_w, et_h), "End Turn [Enter]")
         y += et_h + gap
 
-        self.buttons["center_hero"] = (pygame.Rect(sx, y, half_w, btn_h), "Hero [H]")
-        self.buttons["toggle_grid"] = (pygame.Rect(sx + half_w + gap, y, half_w, btn_h), "Grid [G]")
+        third_w = (inner_w - gap * 2) // 3
+        self.buttons["center_hero"] = (pygame.Rect(sx, y, third_w, btn_h), "Hero")
+        self.buttons["inventory"] = (pygame.Rect(sx + third_w + gap, y, third_w, btn_h), "Gear")
+        self.buttons["toggle_grid"] = (pygame.Rect(sx + (third_w + gap) * 2, y, inner_w - (third_w + gap) * 2, btn_h), "Grid")
         y += btn_h + gap
 
         self.buttons["toggle_music"] = (pygame.Rect(sx, y, half_w, btn_h), "OST [M]")
@@ -232,7 +234,7 @@ class GameUI:
                 "Right-Click any object or terrain to inspect. Arrow keys / WASD / Middle-Drag to scroll camera. "
                 "Click a monster stack to ride up and fight it (battle: click cells to move/attack, W wait, D defend, 1/2/3 spells, A auto, R retreat). "
                 "Ride into the Fortress of Valenhold to build, recruit and trade (B = build in town, Esc = leave). "
-                "K = Hero Sheet (Disciplines), O = Kingdom Overview (income and mines), G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
+                "I = Inventory (artifacts and equipment), K = Hero Sheet (Disciplines), H = Centre on Hero, O = Kingdom Overview (income and mines), G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
             ),
             "choices": [
                 ("ok", "Resume Adventure"),
@@ -385,7 +387,7 @@ class GameUI:
 
         # 4 Primary Stats Grid (ATK / DEF / PWR / KNW)
         sy_st = by + bh + (6 if self.compact else 6)
-        stats = [("ATK", hero.attack), ("DEF", hero.defense), ("PWR", hero.spell_power), ("KNW", hero.knowledge)]
+        stats = [("ATK", hero.total_attack), ("DEF", hero.total_defense), ("PWR", hero.total_spell_power), ("KNW", hero.total_knowledge)]
         col_w = bw // 4
         for idx, (lbl, val) in enumerate(stats):
             sx_c = hx + idx * col_w
@@ -396,10 +398,12 @@ class GameUI:
 
         # Artifact Strip
         ay = sy_st + (30 if self.compact else 38)
-        art_str = ", ".join(hero.artifacts) if hero.artifacts else "Artifacts: None"
-        if len(art_str) > (24 if self.compact else 30):
-            art_str = art_str[: (21 if self.compact else 27)] + "..."
-        surf.blit(self.f_small.render(art_str, True, (238, 206, 118) if hero.artifacts else COL_TEXT_MUTED), (hx, ay))
+        n_worn, n_pack = len(hero.equipment), len(hero.backpack)
+        if n_worn + n_pack:
+            art_str = f"Artifacts: {n_worn} worn" + (f", {n_pack} in pack" if n_pack else "") + " [I]"
+        else:
+            art_str = "Artifacts: None [I]"
+        surf.blit(self.f_small.render(art_str, True, (238, 206, 118) if (n_worn + n_pack) else COL_TEXT_MUTED), (hx, ay))
 
         # v0.06 Disciplines line (only when it fits above the army strip)
         sk_y = ay + (12 if self.compact else 15)

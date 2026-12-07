@@ -62,8 +62,8 @@
   "golden_armor": {
     "name": "Cuirass of the Lionheart",
     "category": "Artifact",
-    "lore": "A radiant hovering plate cuirass forged by ancient paladins. Grants +2 Defense and +1 Attack while carried.",
-    "visit_text": "The legendary Cuirass of the Lionheart settles lightly onto your shoulders with a golden chime! (+2 Defense, +1 Attack permanently.)"
+    "lore": "A radiant hovering plate cuirass forged by ancient paladins. Grants +1 Attack and +2 Defense while worn; part of the Lionheart Regalia set.",
+    "visit_text": "The legendary Cuirass of the Lionheart settles lightly onto your shoulders with a golden chime!"
   },
   "wood_pile": {
     "name": "Cut Timber Stack",
@@ -162,25 +162,25 @@
     "name": "Plate Cuirass of Resolve",
     "category": "Artifact",
     "lore": "A heavy polished steel breastplate with riveted pauldrons.",
-    "visit_text": "You don the Plate Cuirass of Resolve. Defense +2."
+    "visit_text": "You heft the Plate Cuirass of Resolve."
   },
   "archmage_robe": {
     "name": "Archmage's Starweave Robe",
     "category": "Artifact",
     "lore": "A violet robe woven with starlight thread and a golden star on the chest.",
-    "visit_text": "You wrap yourself in the Archmage's Starweave Robe. Attack +1, Defense +1."
+    "visit_text": "The Archmage's Starweave Robe hums against your skin."
   },
   "clover_of_fortune": {
     "name": "Four-Leaf Clover of Fortune",
     "category": "Artifact",
     "lore": "A perfect four-leaf clover that never wilts.",
-    "visit_text": "Luck seems to follow you now. Attack +1, Defense +1 (Luck mechanics coming soon)."
+    "visit_text": "Luck seems to follow you now."
   },
   "lion_shield": {
     "name": "Lion Crest Shield",
     "category": "Artifact",
     "lore": "A crimson heater shield bearing a rampant golden lion.",
-    "visit_text": "You raise the Lion Crest Shield. Defense +3."
+    "visit_text": "You raise the Lion Crest Shield."
   },
   "creature_dune_brute": {
     "name": "Dunestalker Brute",

@@ -669,7 +669,7 @@ class TownScreen:
         x = rect.x + 118
         surf.blit(self.f_head.render(h.name, True, COL_GOLD_BRIGHT), (x, rect.y + 10))
         surf.blit(self.f_small.render(f"{h.title}  -  Level {h.level}", True, (164, 212, 138)), (x, rect.y + 32))
-        lines = [f"Attack {h.attack}   Defense {h.defense}", f"Spell Power {h.spell_power}   Knowledge {h.knowledge}",
+        lines = [f"Attack {h.total_attack}   Defense {h.total_defense}", f"Spell Power {h.total_spell_power}   Knowledge {h.total_knowledge}",
                  f"Mana {h.mana}/{h.max_mana}   Movement {h.mp:,}/{h.max_mp:,}",
                  "Disciplines: " + (skilllib.short_line(h.skills, 34) or "None")]
         for i, ln in enumerate(lines):
