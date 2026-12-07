@@ -158,5 +158,54 @@ class TestEngineBuildings(unittest.TestCase):
         self.e.render()
 
 
+class TestHeroRoster(unittest.TestCase):
+    def test_roster_data(self):
+        from game import heroes
+        self.assertEqual(set(heroes.ORDER), set(heroes.HEROES))
+        self.assertIn("ranger", heroes.ORDER)
+        cr = load("data/creatures.json")
+        for k in heroes.ORDER:
+            h = heroes.HEROES[k]
+            for u, n in h["army"]:
+                self.assertIn(u, cr)
+                self.assertGreater(n, 0)
+            self.assertTrue(os.path.exists(os.path.join("assets", "sprites", h["sheet"] if h["sheet"] != "hero" else "hero")))
+
+    def test_start_power_is_comparable(self):
+        from game import heroes
+        pw = {k: sum(mapgen.unit_power(u) * n for u, n in heroes.HEROES[k]["army"]) for k in heroes.ORDER}
+        self.assertLess(max(pw.values()) / min(pw.values()), 2.0, pw)
+
+    def test_ranger_is_the_pathfinder(self):
+        from game.hero import Hero
+        from game import heroes
+        knight, ranger = Hero(5, 5, "E", "knight"), Hero(5, 5, "E", "ranger")
+        self.assertEqual(ranger.name, "Lady Isolde Wren")
+        self.assertGreater(ranger.max_mp, knight.max_mp)
+        self.assertEqual(ranger.mp, ranger.max_mp)
+        self.assertEqual(ranger.army[0][0], "marchwarden_archer")
+        self.assertEqual(heroes.get("nonsense")["name"], "Sir Aldric")
+
+
+@unittest.skipIf(pygame is None, "pygame not installed")
+class TestHeroEngine(unittest.TestCase):
+    def test_every_hero_starts_a_game_and_renders(self):
+        from game.engine import ChampionsEngine
+        from game import heroes
+        for k in heroes.ORDER:
+            e = ChampionsEngine(stage="random", map_spec={"seed": 2, "size": "small"}, hero_kind=k, show_setup=False)
+            self.assertEqual(e.hero.kind, k)
+            e.render()
+
+    def test_setup_screen_lists_all_heroes(self):
+        from game.engine import ChampionsEngine
+        from game.newgame_ui import NewGameScreen
+        e = ChampionsEngine(stage="random", map_spec={"seed": 2, "size": "small"}, show_setup=False)
+        scr = NewGameScreen(e.assets, e.audio, {"seed": 4, "size": "small"}, "ranger")
+        surf = pygame.Surface((1280, 720))
+        scr.render(surf)
+        self.assertEqual(sum(1 for h in scr._hot if h[1][0] == "hero"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -75,10 +75,11 @@ class AssetManager:
             for side in ("nw", "ne", "sw", "se")
         }
 
-        # 2. Hero 8-direction Idle & Move spritesheets + Portraits (Knight and Dervish; set_hero() picks one)
+        # 2. Hero 8-direction Idle & Move spritesheets + Portraits (Knight, Dervish and Ranger; set_hero() picks one)
         self.hero_sets = {
             "knight": self._load_hero_set("hero", "hero_meta.json", "hero_portrait.png"),
             "dervish": self._load_hero_set("dervish", "dervish_meta.json", "dervish_portrait.png"),
+            "ranger": self._load_hero_set("ranger", "ranger_meta.json", "ranger_portrait.png"),
         }
         self.set_hero("knight")
 

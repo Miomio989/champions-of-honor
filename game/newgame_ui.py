@@ -166,7 +166,8 @@ class NewGameScreen:
         y += 76
         # hero row
         surf.blit(self.f_head.render("Hero", True, COL_GOLD_BRIGHT), (left.x + 20, y))
-        hw = (left.w - 40 - 10) // 2
+        nh = len(herolib.ORDER)
+        hw = (left.w - 40 - 10 * (nh - 1)) // nh
         for i, k in enumerate(herolib.ORDER):
             hd = herolib.HEROES[k]
             self._btn(surf, pygame.Rect(left.x + 20 + i * (hw + 10), y + 26, hw, 34), hd["name"], ("hero", k), active=self.hero_kind == k)

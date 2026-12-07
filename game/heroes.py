@@ -2,6 +2,7 @@
 Playable heroes (v0.09).  Pure data + one helper, headless-testable.
 
 Sir Aldric  - the Knight of Valenhold: a solid fighter who starts with a levy company.
+Lady Isolde - the Marchwarden Ranger (v0.10): archers, Pathfinding and a high Attack, but little magic.
 Emir Zahir  - the Dervish of the Sunscorch, a flying-carpet spell-rider: frail in melee, strong in Spell Power and
               Knowledge, starts with Arcana, Mending Light and a mixed Nomad / Levy company.
 """
@@ -22,8 +23,15 @@ HEROES = {
         "blurb": "A carpet-riding spell-warden who left the caravan roads to serve the Realm. Arcana, three spells and a deep mana pool.",
         "perks": "Attack 1  Defense 1  Power 3  Knowledge 3",
     },
+    "ranger": {
+        "name": "Lady Isolde Wren", "title": "Marchwarden Ranger", "sheet": "ranger",
+        "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1,
+        "army": [["marchwarden_archer", 6], ["levy_spearman", 6]], "spells": ["lance"], "skills": {"pathfinding": 1},
+        "blurb": "A border-scout of the Greenmarch who knows every ford and deer-track. Pathfinding, six archers and a sharp Attack, but little magic.",
+        "perks": "Attack 3  Defense 1  Power 1  Knowledge 1",
+    },
 }
-ORDER = ("knight", "dervish")
+ORDER = ("knight", "dervish", "ranger")
 
 
 def get(kind):
