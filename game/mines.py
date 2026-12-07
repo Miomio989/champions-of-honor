@@ -106,3 +106,33 @@ def format_income(inc, only_nonzero=True):
         if v or not only_nonzero:
             parts.append(f"+{v:,} {RES_NAMES[k]}")
     return ", ".join(parts)
+
+
+def mine_status(game_map, obj, lore=None):
+    """('owned' | 'guarded' | 'free', text) for one mine, used by the Kingdom Overview and the inspector."""
+    info = mine_info(obj)
+    yld = f"+{info['daily']:,} {RES_NAMES[info['resource']]}/day"
+    if obj.claimed:
+        return "owned", f"{yld}, flagged"
+    g = guard_of(game_map, obj)
+    if g is not None:
+        gname = (lore or {}).get(g.obj_type, {}).get("name", "monsters")
+        return "guarded", f"{yld} when claimed, guarded by {g.payload.get('count', '?')} {gname}"
+    return "free", f"{yld} when claimed, unguarded - ride in to raise your banner"
+
+
+def overview_text(game_map, towns=None, hero=None, lore=None):
+    """Body text of the Kingdom Overview dialog: daily income, its sources and the state of every mine."""
+    total, rows = kingdom_income(game_map.objects, towns, hero)
+    inc = format_income(total) or "no income yet"
+    parts = [f"Every dawn your realm yields {inc}."]
+    if rows:
+        parts.append("Sources: " + "; ".join(f"{src} {format_income({res: amt})}" for src, res, amt in rows) + ".")
+    mines = [o for o in game_map.objects if is_mine(o.obj_type) and not o.collected]
+    owned = sum(1 for o in mines if o.claimed)
+    parts.append(f"Mines on this map: {owned} of {len(mines)} flagged.")
+    for o in mines:
+        state, txt = mine_status(game_map, o, lore)
+        mark = {"owned": "[x]", "guarded": "[!]", "free": "[ ]"}[state]
+        parts.append(f"{mark} {mine_info(o)['name']}: {txt}.")
+    return " ".join(parts)

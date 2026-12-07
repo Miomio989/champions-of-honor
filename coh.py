@@ -149,6 +149,44 @@ def main():
         _pg.quit()
         return
 
+    if "--render-mine-previews" in sys.argv:
+        # Headless v0.07 screenshots for ./visuals-preview: flagged mines on the meadow, the Kingdom Overview, the desert mines
+        import pygame as _pg
+        from game import mines as _mines
+        from game.constants import grid_to_world as _g2w
+        out_dir = os.path.join(ROOT_DIR, "visuals-preview")
+        engine.set_stage("valenhold")
+        for o in engine.game_map.objects:
+            if _mines.is_mine(o.obj_type) and o.obj_type != "crystal_cavern":
+                o.claimed = True
+        engine.cam_x, engine.cam_y = _g2w(12.5, 15.5)
+        engine._clamp_camera()
+        engine._end_turn()
+        engine.update(0.05)
+        engine.render()
+        _pg.image.save(engine.screen, os.path.join(out_dir, "mines_valenhold.png"))
+        print("Saved mine preview: mines_valenhold.png")
+        engine._open_kingdom_overview()
+        engine.render()
+        _pg.image.save(engine.screen, os.path.join(out_dir, "kingdom_overview.png"))
+        print("Saved mine preview: kingdom_overview.png")
+        engine.ui.close_modal()
+        engine.set_stage("desert")
+        for oid in ("creature_sand_squid", "creature_dune_brute"):
+            next(o for o in engine.game_map.objects if o.obj_id == oid).collected = True
+        engine.game_map.rebuild_index()
+        for o in engine.game_map.objects:
+            if o.obj_id in ("sawmill_d", "gold_mine_d", "gem_quarry_d"):
+                o.claimed = True
+        engine.cam_x, engine.cam_y = _g2w(11.0, 17.0)
+        engine._clamp_camera()
+        engine.update(0.05)
+        engine.render()
+        _pg.image.save(engine.screen, os.path.join(out_dir, "mines_sunscorch.png"))
+        print("Saved mine preview: mines_sunscorch.png")
+        _pg.quit()
+        return
+
     # Optional headless verification & visuals-preview generator hook
     if "--render-previews" in sys.argv:
         out_stage = os.path.join(ROOT_DIR, "visuals-preview", "stage_valenhold_meadow.png")

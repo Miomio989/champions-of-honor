@@ -685,6 +685,14 @@ class ChampionsEngine:
             f"{h.name} - Attack {h.attack}, Defense {h.defense}, Power {h.spell_power}, Knowledge {h.knowledge}",
             choices, kind="skill")
 
+    def _open_kingdom_overview(self):
+        total, _rows = mineslib.kingdom_income(self.game_map.objects, self.towns, self.hero)
+        self.audio.play_sfx("ui_click", 0.55)
+        self.ui.open_info_modal(
+            f"Kingdom Overview - Month {self.calendar['month']}, Week {self.calendar['week']}, Day {self.calendar['day']}",
+            mineslib.overview_text(self.game_map, self.towns, self.hero, self.assets.lore),
+            "Daily income: " + (mineslib.format_income(total) or "none"))
+
     def _open_hero_sheet(self):
         h = self.hero
         lines = skilllib.sheet_lines(h.skills)
@@ -719,14 +727,8 @@ class ChampionsEngine:
                 tw = self.towns[obj.obj_id]
                 status = f" — {len(tw.built)} buildings, +{tw.income():,} Gold/day — ride in to manage"
             elif mineslib.is_mine(obj.obj_type):
-                mi = mineslib.mine_info(obj)
-                yld = f"+{mi['daily']:,} {mineslib.RES_NAMES[mi['resource']]}/day"
-                if obj.claimed:
-                    status = f" — Owned ({yld})"
-                elif mineslib.guard_of(self.game_map, obj) is not None:
-                    status = f" — Guarded ({yld} when claimed)"
-                else:
-                    status = f" — Unclaimed ({yld})"
+                state, txt = mineslib.mine_status(self.game_map, obj, self.assets.lore)
+                status = f" — {state.title()} ({txt})"
             elif obj.visited:
                 status = " — Visited"
             elif obj.trigger_tiles:
@@ -835,6 +837,8 @@ class ChampionsEngine:
                     self.show_walkability = not self.show_walkability
                 elif ev.key == pygame.K_k:
                     self._open_hero_sheet()
+                elif ev.key == pygame.K_o:
+                    self._open_kingdom_overview()
                 elif ev.key == pygame.K_TAB:
                     self.show_walkability = not self.show_walkability
                     self.ui.set_status(f"Walkability overlay {'enabled' if self.show_walkability else 'hidden'}.", 2.5)
@@ -987,6 +991,7 @@ class ChampionsEngine:
             show_grid=self.show_grid,
             show_walkability=self.show_walkability,
         )
+        self.ui.income = mineslib.kingdom_income(self.game_map.objects, self.towns, self.hero)[0]
         self.ui.draw(
             self.screen, self.game_map, self.hero, self.resources, self.calendar,
             self.cam_x, self.cam_y, pygame.mouse.get_pos(), self.elapsed,

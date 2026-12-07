@@ -181,6 +181,28 @@ class EngineMines(unittest.TestCase):
         gm = self.e.assets.get_sprite("structures", "gold_mine")
         self.assertEqual((gm.flag_x, gm.flag_y), (-4, 96))
 
+    def test_kingdom_overview_hotkey_and_hud_income(self):
+        e = self.e
+        self.by_id["sawmill_d"].claimed = True
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o, mod=0))
+        e.handle_events()
+        self.assertIsNotNone(e.ui.modal)
+        self.assertTrue(e.ui.modal["title"].startswith("Kingdom Overview"))
+        self.assertIn("+2 Wood", e.ui.modal["subtitle"])
+        self.assertIn("Sawmill", e.ui.modal["body"])
+        self.assertIn("[!] Gem Quarry", e.ui.modal["body"])       # guarded mine is listed with its guard
+        e.render()
+        self.assertEqual(e.ui.income["wood"], 2)
+        e.ui.close_modal()
+
+    def test_overview_text_counts_flagged_mines(self):
+        gm = GameMap("desert")
+        txt = M.overview_text(gm)
+        self.assertIn("0 of 5 flagged", txt)
+        self.assertIn("no income yet", txt)
+        next(o for o in gm.objects if o.obj_id == "sawmill_d").claimed = True
+        self.assertIn("1 of 5 flagged", M.overview_text(gm))
+
 
 if __name__ == "__main__":
     unittest.main()

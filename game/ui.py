@@ -5,6 +5,7 @@ Designed to remain crisp, uncluttered, and fully readable at both
 """
 import pygame
 from game import skills as skilllib
+from game import mines as mineslib
 from game.constants import (
     GAME_TITLE, GAME_VERSION,
     TERRAIN_WATER, TERRAIN_ROAD,
@@ -77,6 +78,7 @@ class GameUI:
         self.status_msg = "Click a tile to preview path; click again (or Space) to ride. Right-click to inspect."
         self.status_timer = 0.0
         self.minimap_surf = None
+        self.income = {}           # daily income per resource (set by the engine) shown in the resource bar
         self.resize(screen_w, screen_h)
 
     def resize(self, screen_w, screen_h):
@@ -230,7 +232,7 @@ class GameUI:
                 "Right-Click any object or terrain to inspect. Arrow keys / WASD / Middle-Drag to scroll camera. "
                 "Click a monster stack to ride up and fight it (battle: click cells to move/attack, W wait, D defend, 1/2/3 spells, A auto, R retreat). "
                 "Ride into the Fortress of Valenhold to build, recruit and trade (B = build in town, Esc = leave). "
-                "K = Hero Sheet (Disciplines), G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
+                "K = Hero Sheet (Disciplines), O = Kingdom Overview (income and mines), G = Grid, Tab = Walkability Map, Enter = End Turn, M = Mute OST, F2 = Switch Stage, F5/F9 = Save/Load, F11 = 720p/480p."
             ),
             "choices": [
                 ("ok", "Resume Adventure"),
@@ -315,7 +317,11 @@ class GameUI:
                 px = mm_x + int(cx + (tx - ty) * sx)
                 py = mm_y + int(cy + (tx + ty) * sy)
                 col = (95, 168, 255) if obj.claimed else (248, 218, 62)
-                pygame.draw.rect(surf, col, (px - 1, py - 1, 3, 3))
+                if mineslib.is_mine(obj.obj_type):      # mines are drawn as larger diamonds-in-a-box markers
+                    pygame.draw.rect(surf, (20, 14, 8), (px - 3, py - 3, 7, 7))
+                    pygame.draw.rect(surf, col if obj.claimed else (255, 150, 52), (px - 2, py - 2, 5, 5))
+                else:
+                    pygame.draw.rect(surf, col, (px - 1, py - 1, 3, 3))
             elif not obj.collected and obj.obj_type.startswith("creature_") and obj.blocked_tiles:
                 tx, ty = obj.blocked_tiles[0]
                 px = mm_x + int(cx + (tx - ty) * sx)
@@ -451,6 +457,12 @@ class GameUI:
                 tx_x = rx
             val_txt = self.f_head.render(f"{resources[rkey]:,}", True, COL_TEXT_LIGHT)
             surf.blit(val_txt, (tx_x, ry - val_txt.get_height() // 2))
+            inc = self.income.get(rkey, 0)
+            if inc:
+                it = self.f_small.render(f"+{inc:,}", True, (150, 226, 140))
+                ix = tx_x + val_txt.get_width() + 4
+                if ix + it.get_width() < rx + step_x - 2:
+                    surf.blit(it, (ix, ry - it.get_height() // 2 + 1))
             rx += step_x
 
         # Status Hint on right side of bottom resource bar
