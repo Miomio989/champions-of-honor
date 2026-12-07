@@ -92,5 +92,37 @@
     "anchor_x": 175,
     "anchor_y": 151,
     "fps": 10.0
+  },
+  "sawmill": {
+    "file": "sawmill.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136
+  },
+  "sulfur_pit": {
+    "file": "sulfur_pit.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136
+  },
+  "gem_quarry": {
+    "file": "gem_quarry.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136
+  },
+  "crystal_cavern": {
+    "file": "crystal_cavern.png",
+    "w": 224,
+    "h": 204,
+    "frames": 1,
+    "anchor_x": 112,
+    "anchor_y": 136
   }
 }
