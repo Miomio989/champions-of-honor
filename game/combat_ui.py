@@ -20,27 +20,54 @@ from game.constants import (
 from game.ui import draw_ornate_panel, draw_button, wrap_text
 
 LW, LH = 1280, 720
-TW, TH = 96, 48
-OX, OY = 568, 92
+# v0.11 hex battlefield: pointy-top regular hexes, orthographic side view (no foreshortening), odd rows shifted right
+HW, HP, HH = 50, 43, 58                      # hex width, row pitch, hex height
+SQ3 = math.sqrt(3.0)
+HEX_S = HW / SQ3                             # hex circumradius
+OX = (LW - (GRID_W * HW + HW // 2)) // 2 + HW // 2
+OY = 188 + HH // 2 + 0
+HORIZON = 172
+HLX, HLY = HW // 2 + 1, HH // 2 + 1
+SPR_SCALE = 0.62
 SIDE_COL = {"P": (74, 132, 255), "E": (222, 74, 62)}
 SPELL_KEYS = ("lance", "ward", "mend")   # hotkeys 1 / 2 / 3
 
 
+def _row_shift(r):
+    """Piece-wise linear x shift in half-hex units for (possibly fractional) rows - smooth march animation."""
+    return abs(((r + 1.0) % 2.0) - 1.0)
+
+
 def cell_to_screen(c, r):
-    return (c - r) * (TW // 2) + OX, (c + r) * (TH // 2) + OY
+    return int(OX + c * HW + _row_shift(r) * (HW / 2.0)), int(OY + r * HP)
 
 
 def screen_to_cell(x, y):
-    u = (x - OX) / (TW / 2.0)
-    v = (y - OY) / (TH / 2.0)
-    c = int(round((u + v) * 0.5))
-    r = int(round((v - u) * 0.5))
-    return c, r
+    px, py = x - OX, y - OY
+    q = (SQ3 / 3.0 * px - py / 3.0) / HEX_S
+    r = (2.0 / 3.0 * py) / HEX_S
+    cx, cz = q, r
+    cy = -cx - cz
+    rx, ry, rz = round(cx), round(cy), round(cz)
+    dx, dy, dz = abs(rx - cx), abs(ry - cy), abs(rz - cz)
+    if dx > dy and dx > dz:
+        rx = -ry - rz
+    elif dy > dz:
+        ry = -rx - rz
+    else:
+        rz = -rx - ry
+    rz = int(rz)
+    return int(rx + (rz - (rz & 1)) // 2), rz
 
 
-def _diamond(color, alpha, outline=None, width=2):
-    surf = pygame.Surface((TW, TH), pygame.SRCALPHA)
-    pts = [(TW // 2, 1), (TW - 1, TH // 2), (TW // 2, TH - 1), (1, TH // 2)]
+def hex_points(cx, cy, inset=0.0):
+    s = HEX_S - inset
+    return [(cx + s * math.cos(math.radians(60 * i - 30)), cy + s * math.sin(math.radians(60 * i - 30))) for i in range(6)]
+
+
+def _hexsurf(color, alpha, outline=None, width=2):
+    surf = pygame.Surface((HW + 2, HH + 2), pygame.SRCALPHA)
+    pts = hex_points(HW / 2.0 + 1, HH / 2.0 + 1, 1.0)
     pygame.draw.polygon(surf, (*color, alpha), pts)
     if outline:
         pygame.draw.polygon(surf, (*outline, 235), pts, width)
@@ -75,6 +102,8 @@ class CombatScreen:
         self._reach = {}
         self._thumbs = {}
         self._sprite_cache = {}
+        self._scaled = {}
+        self._rock_cache = {}
 
         f_serif = "georgia,timesnewroman,serif"
         f_sans = "dejavusans,verdana,arial,sans-serif"
@@ -94,66 +123,51 @@ class CombatScreen:
         self._build_board()
         self._build_buttons()
         self.hl = {
-            "move": _diamond((70, 220, 110), 38, (140, 255, 170), 1),
-            "attack": _diamond((230, 60, 50), 80, (255, 120, 100)),
-            "hover": _diamond((255, 230, 140), 55, COL_GOLD_BRIGHT),
-            "active": _diamond((255, 214, 90), 40, COL_GOLD_BRIGHT, 3),
-            "ally": _diamond((90, 160, 255), 70, (170, 210, 255)),
+            "move": _hexsurf((70, 220, 110), 38, (140, 255, 170), 1),
+            "attack": _hexsurf((230, 60, 50), 80, (255, 120, 100)),
+            "hover": _hexsurf((255, 230, 140), 55, COL_GOLD_BRIGHT),
+            "active": _hexsurf((255, 214, 90), 40, COL_GOLD_BRIGHT, 3),
+            "ally": _hexsurf((90, 160, 255), 70, (170, 210, 255)),
         }
         self.audio.play_sfx("battle_horn", 0.7)
         self._drain_events()
 
     # ------------------------------------------------------------------ static art
     def _build_board(self):
+        """Painted backdrop (sky, horizon, ground) + hex lattice overlay baked into one surface."""
         theme = self.theme
-        bg = pygame.Surface((LW, LH))
-        top, bot = ((20, 34, 30), (8, 16, 14)) if theme == "meadow" else ((58, 38, 24), (22, 12, 8))
-        for y in range(LH):
-            k = y / float(LH)
-            bg.fill((int(top[0] + (bot[0] - top[0]) * k), int(top[1] + (bot[1] - top[1]) * k),
-                     int(top[2] + (bot[2] - top[2]) * k)), (0, y, LW, 1))
-        # board slab (thickness)
-        a = cell_to_screen(0, 0)
-        b = cell_to_screen(GRID_W - 1, 0)
-        c = cell_to_screen(GRID_W - 1, GRID_H - 1)
-        d = cell_to_screen(0, GRID_H - 1)
-        top_pt = (a[0], a[1] - TH // 2)
-        right_pt = (b[0] + TW // 2, b[1])
-        bot_pt = (c[0], c[1] + TH // 2)
-        left_pt = (d[0] - TW // 2, d[1])
-        edge = (36, 54, 30) if theme == "meadow" else (96, 62, 34)
-        edge_dark = (20, 30, 18) if theme == "meadow" else (58, 36, 20)
-        shadow = pygame.Surface((LW, LH), pygame.SRCALPHA)
-        pygame.draw.polygon(shadow, (0, 0, 0, 120), [(p[0], p[1] + 26) for p in (left_pt, bot_pt, right_pt, top_pt)])
-        bg.blit(shadow, (0, 0))
-        pygame.draw.polygon(bg, edge_dark, [left_pt, bot_pt, (bot_pt[0], bot_pt[1] + 18), (left_pt[0], left_pt[1] + 18)])
-        pygame.draw.polygon(bg, edge, [bot_pt, right_pt, (right_pt[0], right_pt[1] + 18), (bot_pt[0], bot_pt[1] + 18)])
-        # tiles
-        key = "grass" if theme == "meadow" else "sand"
-        tiles = [pygame.transform.smoothscale(t, (TW + 2, TH + 2)) for t in self.assets.terrain[key]]
-        for r in range(GRID_H):
-            for cc in range(GRID_W):
-                x, y = cell_to_screen(cc, r)
-                v = (cc * 7 + r * 13 + (cc ^ r) * 3) & 3
-                bg.blit(tiles[v % len(tiles)], (x - TW // 2 - 1, y - TH // 2 - 1))
-        # subtle checkerboard + grid lines
+        bg = None
+        try:
+            import os
+            from game.constants import SPRITES_DIR
+            path = os.path.join(SPRITES_DIR, "combat", "bg_%s.png" % ("meadow" if theme == "meadow" else "desert"))
+            bg = pygame.image.load(path)
+            bg = bg.convert() if pygame.display.get_surface() else bg
+        except (pygame.error, FileNotFoundError, OSError):
+            bg = None
+        if bg is None:
+            bg = pygame.Surface((LW, LH))
+            top, bot = ((90, 140, 210), (60, 110, 50)) if theme == "meadow" else ((120, 150, 200), (190, 150, 90))
+            for y in range(LH):
+                k = min(1.0, y / float(HORIZON + 1))
+                c = tuple(int(top[i] + (bot[i] - top[i]) * (1.0 if y > HORIZON else k)) for i in range(3))
+                bg.fill(c, (0, y, LW, 1))
         ov = pygame.Surface((LW, LH), pygame.SRCALPHA)
+        zone = pygame.Surface((LW, LH), pygame.SRCALPHA)
         for r in range(GRID_H):
             for cc in range(GRID_W):
                 x, y = cell_to_screen(cc, r)
-                pts = [(x, y - TH // 2), (x + TW // 2, y), (x, y + TH // 2), (x - TW // 2, y)]
+                pts = hex_points(x, y, 0.5)
                 if (cc + r) % 2:
-                    pygame.draw.polygon(ov, (0, 0, 0, 26), pts)
-                pygame.draw.polygon(ov, (0, 0, 0, 62), pts, 1)
+                    pygame.draw.polygon(ov, (0, 0, 0, 20), pts)
+                if cc in (0, 1):
+                    pygame.draw.polygon(zone, (*SIDE_COL["P"], 30), pts)
+                elif cc in (GRID_W - 1, GRID_W - 2):
+                    pygame.draw.polygon(zone, (*SIDE_COL["E"], 30), pts)
+                pygame.draw.polygon(ov, (0, 0, 0, 92), pts, 2)                      # engraved groove
+                pygame.draw.polygon(ov, (255, 255, 235, 40), hex_points(x, y, 2.4), 1)  # lit inner lip
+        bg.blit(zone, (0, 0))
         bg.blit(ov, (0, 0))
-        # deployment zones tinted
-        zones = pygame.Surface((LW, LH), pygame.SRCALPHA)
-        for r in range(GRID_H):
-            for cc, col in ((0, SIDE_COL["P"]), (1, SIDE_COL["P"]), (GRID_W - 1, SIDE_COL["E"]), (GRID_W - 2, SIDE_COL["E"])):
-                x, y = cell_to_screen(cc, r)
-                pts = [(x, y - TH // 2), (x + TW // 2, y), (x, y + TH // 2), (x - TW // 2, y)]
-                pygame.draw.polygon(zones, (*col, 22), pts)
-        bg.blit(zones, (0, 0))
         self.board = bg
 
     def _build_buttons(self):
@@ -173,6 +187,18 @@ class CombatScreen:
 
     # ------------------------------------------------------------------ sprites
     def _sprite(self, stack, face):
+        """Sprite scaled to the hex battlefield: (surface, anchor_x, anchor_y)."""
+        img, ax, ay = self._sprite_raw(stack, face)
+        hit = self._scaled.get(id(img))
+        if hit is None or hit[3] is not img:
+            k = SPR_SCALE * (1.12 if stack.is_hero else 1.0)
+            w, h = img.get_size()
+            sc = pygame.transform.smoothscale(img, (max(1, int(w * k)), max(1, int(h * k))))
+            hit = (sc, ax * k, ay * k, img)
+            self._scaled[id(img)] = hit
+        return hit[0], hit[1], hit[2]
+
+    def _sprite_raw(self, stack, face):
         """Return (surface, anchor_x, anchor_y) for the stack's current idle frame."""
         st = stack.stats
         if stack.is_hero:
@@ -520,9 +546,9 @@ class CombatScreen:
         if v["shake"] > 0:
             cx += math.sin(self.t * 70) * 4 * (v["shake"] / 0.3)
         # shadow ellipse
-        sh = pygame.Surface((70, 28), pygame.SRCALPHA)
-        pygame.draw.ellipse(sh, (0, 0, 0, 70), sh.get_rect())
-        surf.blit(sh, (cx - 35, cy - 10))
+        sh = pygame.Surface((46, 16), pygame.SRCALPHA)
+        pygame.draw.ellipse(sh, (0, 0, 0, 84), sh.get_rect())
+        surf.blit(sh, (cx - 23, cy - 2))
         img, ax, ay = self._sprite(s, v["face"])
         if v["flash"] > 0 or v["dead_t"] is not None:
             img = img.copy()
@@ -531,14 +557,14 @@ class CombatScreen:
                 img.fill((add, add, add), special_flags=pygame.BLEND_RGB_ADD)
             if v["dead_t"] is not None:
                 img.set_alpha(max(0, int(255 * (1.0 - v["dead_t"] / 0.7))))
-        surf.blit(img, (cx - ax, cy - ay + 6))
+        surf.blit(img, (cx - ax, cy - ay + 8))
         if v["dead_t"] is None or v["dead_t"] < 0.2:
             self._draw_count_badge(surf, s, cx, cy, v["count"])
 
     def _draw_count_badge(self, surf, s, cx, cy, count):
         txt = self.f_num.render(str(count), True, COL_TEXT_LIGHT)
         w = max(26, txt.get_width() + 12)
-        rect = pygame.Rect(cx + 14, cy + 2, w, 20)
+        rect = pygame.Rect(cx + 8, cy + 6, w, 18)
         pygame.draw.rect(surf, (18, 14, 10), rect, border_radius=4)
         pygame.draw.rect(surf, SIDE_COL[s.side], rect, 2, border_radius=4)
         surf.blit(txt, (rect.centerx - txt.get_width() // 2, rect.centery - txt.get_height() // 2))
@@ -553,8 +579,14 @@ class CombatScreen:
         if anim is None:
             pygame.draw.ellipse(surf, (90, 90, 90), (x - 24, y - 20, 48, 30))
             return
-        img = anim.frames[0]
-        surf.blit(img, (x - anim.anchor_x, y - anim.anchor_y))
+        key = (keys[(c * 3 + r) % 2],)
+        hit = self._rock_cache.get(key)
+        if hit is None:
+            k = 0.5
+            f0 = anim.frames[0]
+            hit = pygame.transform.smoothscale(f0, (max(1, int(f0.get_width() * k)), max(1, int(f0.get_height() * k))))
+            self._rock_cache[key] = hit
+        surf.blit(hit, (x - int(anim.anchor_x * 0.5), y - int(anim.anchor_y * 0.5) + 6))
 
     def render(self, surf):
         b = self.battle
@@ -573,38 +605,38 @@ class CombatScreen:
                 if (c, r) == (cur.c, cur.r):
                     continue
                 x, y = cell_to_screen(c, r)
-                surf.blit(self.hl["move"], (x - TW // 2, y - TH // 2))
+                surf.blit(self.hl["move"], (x - HLX, y - HLY))
         if pt and self.spell_mode:
             sp = SPELLS[self.spell_mode]
             for s in b.alive_stacks():
                 if (sp["target"] == "enemy") == (s.side != cur.side):
                     x, y = cell_to_screen(s.c, s.r)
-                    surf.blit(self.hl["attack" if sp["target"] == "enemy" else "ally"], (x - TW // 2, y - TH // 2))
+                    surf.blit(self.hl["attack" if sp["target"] == "enemy" else "ally"], (x - HLX, y - HLY))
         elif pt:
             for uid in targets:
                 s = b.get(uid)
                 x, y = cell_to_screen(s.c, s.r)
-                surf.blit(self.hl["attack"], (x - TW // 2, y - TH // 2))
+                surf.blit(self.hl["attack"], (x - HLX, y - HLY))
         if cur is not None and cur.alive:
             v = self.vis[cur.uid]
             x, y = cell_to_screen(v["c"], v["r"])
             pulse = 0.5 + 0.5 * math.sin(self.t * 5)
             img = self.hl["active"].copy()
             img.set_alpha(int(150 + 105 * pulse))
-            surf.blit(img, (x - TW // 2, y - TH // 2))
+            surf.blit(img, (x - HLX, y - HLY))
         if pt and b.in_grid(*hover_cell):
             ok = (hover_cell in reach) or (hov_stack is not None and hov_stack.uid in targets) or self.spell_mode
             if ok:
                 x, y = cell_to_screen(*hover_cell)
-                surf.blit(self.hl["hover"], (x - TW // 2, y - TH // 2))
+                surf.blit(self.hl["hover"], (x - HLX, y - HLY))
 
         # depth-sorted props + units
-        items = [((c + r), 0, ("rock", c, r)) for (c, r) in b.obstacles]
+        items = [(r, 0, ("rock", c, r)) for (c, r) in b.obstacles]
         for s in b.stacks:
             v = self.vis[s.uid]
             if v["dead_t"] is not None and v["dead_t"] > 0.7:
                 continue
-            items.append((v["c"] + v["r"], 1 if v["dead_t"] is None else 0, ("unit", s)))
+            items.append((v["r"], 1 if v["dead_t"] is None else 0, ("unit", s)))
         items.sort(key=lambda it: (it[0], it[1]))
         for _, _, it in items:
             if it[0] == "rock":

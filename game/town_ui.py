@@ -8,13 +8,16 @@ holds the building card, the Recruit / Market tabs and the visiting hero.
 
 All rules live in game/town.py - this module only draws and routes clicks.
 """
+import json
 import math
+import os
 import random
 
 import pygame
 
 from game import skills as skilllib
 from game.combat import load_creatures
+from game.constants import SPRITES_DIR
 from game.constants import (
     COL_WOOD_DARK, COL_WOOD_MID, COL_GOLD_BRIGHT, COL_GOLD_DIM, COL_GOLD_SHADOW,
     COL_INK_DARK, COL_TEXT_LIGHT, COL_TEXT_MUTED, COL_RED_ALERT, COL_GREEN_MP,
@@ -198,6 +201,7 @@ class TownScreen:
         self._art = {}
         self._pano = None
         self._canvas = None
+        self._L = None
 
         f_serif = "georgia,timesnewroman,serif"
         f_sans = "dejavusans,verdana,arial,sans-serif"
@@ -240,7 +244,95 @@ class TownScreen:
             self._thumbs[key] = pygame.transform.smoothscale(sub, (max(1, int(sub.get_width() * k)), max(1, int(sub.get_height() * k))))
         return self._thumbs[key]
 
+    # ------------------------------------------------------------------ v0.11 3D panorama layers
+    def _load_layers(self):
+        """Load the Blender-rendered layered panorama (assets/sprites/town).  Returns True when usable."""
+        if getattr(self, "_L", None) is not None:
+            return bool(self._L)
+        self._L = {}
+        try:
+            d = os.path.join(SPRITES_DIR, "town")
+            with open(os.path.join(d, "layout.json")) as fh:
+                lay = json.load(fh)
+            need = ["pano_base"] + ["b_" + b for b in SLOTS]
+            if any(n not in lay for n in need):
+                return False
+            for name, info in lay.items():
+                img = pygame.image.load(os.path.join(d, info["file"]))
+                img = img.convert() if name == "pano_base" else img.convert_alpha()
+                tight = None
+                if name != "pano_base":
+                    rects = pygame.mask.from_surface(img, 120).get_bounding_rects()
+                    if rects:
+                        tight = rects[0].unionall(rects[1:])
+                self._L[name] = {"img": img, "x": info["x"], "y": info["y"], "tight": tight}
+        except (OSError, pygame.error, ValueError, KeyError):
+            self._L = {}
+        return bool(self._L)
+
+    def _layer_variant(self, bid, state):
+        key = ("L", bid, state)
+        if key not in self._art:
+            img = self._L["b_" + bid]["img"]
+            if state == "built":
+                out = img
+            else:                                            # blueprint ghost: cool, desaturated, translucent
+                out = img.copy()
+                try:
+                    out = pygame.transform.grayscale(out)
+                except AttributeError:
+                    pass
+                out.fill((150, 200, 255) if state == "ghost" else (120, 120, 130), special_flags=pygame.BLEND_RGB_MULT)
+                out.fill((60, 70, 90), special_flags=pygame.BLEND_RGB_ADD)
+                out.set_alpha(120 if state == "ghost" else 56)
+            self._art[key] = out
+        return self._art[key]
+
+    def _layer_rect(self, bid):
+        L = self._L["b_" + bid]
+        t = L["tight"] or L["img"].get_rect()
+        return pygame.Rect(L["x"] + t.x, PANO.y + L["y"] + t.y, t.w, t.h)
+
+    def _draw_layer_slot(self, surf, bid, hovered):
+        town = self.town
+        built = town.has(bid)
+        state = "built" if built else ("locked" if town.missing_requirements(bid) else "ghost")
+        L = self._L["b_" + bid]
+        pos = (L["x"], PANO.y + L["y"])
+        img = self._layer_variant(bid, state)
+        selected = (bid == self.sel)
+        surf.blit(img, pos)
+        rect = self._layer_rect(bid)
+        if selected or hovered:
+            pulse = 0.5 + 0.5 * math.sin(self.t * 4.0)
+            glow = img.copy()
+            glow.fill((38, 34, 20) if built else (30, 30, 30), special_flags=pygame.BLEND_RGB_ADD)
+            surf.blit(glow, pos)
+            key = ("mask", bid)
+            if key not in self._art:
+                self._art[key] = pygame.mask.from_surface(L["img"], 120).outline(3)
+            pts = [(px + pos[0], py + pos[1]) for px, py in self._art[key]]
+            if len(pts) > 2:
+                col = (255, 224, 120) if selected else (255, 255, 255)
+                pygame.draw.lines(surf, col, True, pts, 2 if selected else 1)
+            name = buildings()[bid]["name"]
+            tag = self.f_small.render(name, True, COL_TEXT_LIGHT)
+            tr = pygame.Rect(0, 0, tag.get_width() + 14, 20)
+            tr.midbottom = (rect.centerx, rect.y - 2)
+            tr.clamp_ip(pygame.Rect(0, PANO.y, LW, PANO.h))
+            pygame.draw.rect(surf, (28, 20, 12), tr, border_radius=3)
+            pygame.draw.rect(surf, COL_GOLD_BRIGHT if selected else COL_GOLD_DIM, tr, 1, border_radius=3)
+            surf.blit(tag, (tr.x + 7, tr.y + 3))
+        if state == "locked":
+            lx, ly = rect.centerx, rect.centery
+            pygame.draw.rect(surf, (222, 196, 110), (lx - 8, ly - 2, 16, 12))
+            pygame.draw.arc(surf, (222, 196, 110), (lx - 6, ly - 12, 12, 16), 0, math.pi, 3)
+            pygame.draw.rect(surf, (80, 56, 20), (lx - 8, ly - 2, 16, 12), 1)
+        self._add_hot(rect, ("select", bid))
+
     def slot_rect(self, bid):
+        if self._load_layers():
+            return self._layer_rect(bid)
         x, base, sc, _row = SLOTS[bid]
         w, h = int(ART_W * sc), int(ART_H * sc)
         return pygame.Rect(x - w // 2, PANO.y + base - int(144 * sc), w, h)
@@ -316,6 +408,9 @@ class TownScreen:
 
     # ------------------------------------------------------------------ drawing
     def _build_panorama(self):
+        if self._load_layers():
+            self._pano = self._L["pano_base"]["img"]
+            return
         W, H = PANO.w, PANO.h
         s = pygame.Surface((W, H))
         rnd = random.Random(7)
@@ -382,8 +477,21 @@ class TownScreen:
         for bid in SLOTS:
             if self.slot_rect(bid).collidepoint(self.mouse):
                 hover_bid = bid
-        # back row, castle, front row
-        for row in (0, 1):
+        if self._L:
+            for bid, (x, base, sc, r) in SLOTS.items():
+                if r == 0:
+                    self._draw_layer_slot(surf, bid, bid == hover_bid)
+            if "keep" in self._L:
+                K = self._L["keep"]
+                surf.blit(K["img"], (K["x"], PANO.y + K["y"]))
+            for bid, (x, base, sc, r) in SLOTS.items():
+                if r == 1:
+                    self._draw_layer_slot(surf, bid, bid == hover_bid)
+            if "fg" in self._L:
+                F = self._L["fg"]
+                surf.blit(F["img"], (F["x"], PANO.y + F["y"]))
+        # back row, castle, front row (legacy vector panorama fallback)
+        for row in (0, 1) if not self._L else ():
             if row == 1:
                 surf.blit(self._castle, (self._castle_pos[0], PANO.y + self._castle_pos[1]))
             for bid, (x, base, sc, r) in SLOTS.items():

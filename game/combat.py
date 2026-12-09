@@ -5,8 +5,8 @@ Pure game logic — no pygame imports — so battles can be simulated, balanced 
 unit-tested headless.  Heroes fight on the battlefield themselves (HoMM IV style) as a
 single, tougher stack, supported by up to five troop stacks.
 
-Battlefield: a GRID_W x GRID_H isometric board.  Cells use 8-way adjacency, matching the
-adventure map.  Player starts on the c=0 / c=1 columns, the enemy on c=GRID_W-1 / c=GRID_W-2.
+Battlefield (v0.11): a GRID_W x GRID_H HEXAGONAL board seen from the side (HoMM2/3 style, no
+foreshortening).  Pointy-top hexes in 'odd-r' offset layout: every cell has 6 neighbours.  Player starts on the c=0 / c=1 columns, the enemy on c=GRID_W-1 / c=GRID_W-2.
 
 Every action mutates state immediately and appends visual `events` that the combat screen
 replays as animations (or skips instantly during auto-battle).
@@ -20,8 +20,27 @@ from collections import deque
 from game.constants import DATA_DIR
 from game import skills as skilllib
 
-GRID_W = 12
+GRID_W = 15
 GRID_H = 9
+
+_HEX_EVEN = ((1, 0), (0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1))
+_HEX_ODD = ((1, 0), (1, -1), (0, -1), (-1, 0), (0, 1), (1, 1))
+
+
+def hex_neighbors(c, r):
+    """The six neighbours of (col,row) in odd-r offset coordinates (may fall outside the grid)."""
+    return [(c + dc, r + dr) for dc, dr in (_HEX_ODD if r & 1 else _HEX_EVEN)]
+
+
+def hex_cube(c, r):
+    x = c - (r - (r & 1)) // 2
+    return x, -x - r, r
+
+
+def hex_dist(a, b):
+    ax, ay, az = hex_cube(*a)
+    bx, by, bz = hex_cube(*b)
+    return max(abs(ax - bx), abs(ay - by), abs(az - bz))
 
 SPELLS = {
     "lance": {"name": "Lance of Dawn", "cost": 5, "target": "enemy",
@@ -226,7 +245,8 @@ class Battle:
 
     @staticmethod
     def cheb(a, b):
-        return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+        """Hex distance (name kept from the 8-way grid for API compatibility)."""
+        return hex_dist(a, b)
 
     @staticmethod
     def in_grid(c, r):
@@ -262,15 +282,11 @@ class Battle:
             d = out[cur][0]
             if d >= s.speed:
                 continue
-            for dc in (-1, 0, 1):
-                for dr in (-1, 0, 1):
-                    if dc == 0 and dr == 0:
-                        continue
-                    n = (cur[0] + dc, cur[1] + dr)
-                    if n in out or not self.is_free(n[0], n[1], s):
-                        continue
-                    out[n] = (d + 1, cur)
-                    dq.append(n)
+            for n in hex_neighbors(cur[0], cur[1]):
+                if n in out or not self.is_free(n[0], n[1], s):
+                    continue
+                out[n] = (d + 1, cur)
+                dq.append(n)
         return out
 
     def path_to(self, s, cell, reach=None):
@@ -534,13 +550,11 @@ class Battle:
             dq.append(c)
         while dq:
             cur = dq.popleft()
-            for dc in (-1, 0, 1):
-                for dr in (-1, 0, 1):
-                    n = (cur[0] + dc, cur[1] + dr)
-                    if n in dist or not self.in_grid(*n) or n in self.obstacles:
-                        continue
-                    dist[n] = dist[cur] + 1
-                    dq.append(n)
+            for n in hex_neighbors(cur[0], cur[1]):
+                if n in dist or not self.in_grid(*n) or n in self.obstacles:
+                    continue
+                dist[n] = dist[cur] + 1
+                dq.append(n)
         return dist
 
     def ai_decide(self):

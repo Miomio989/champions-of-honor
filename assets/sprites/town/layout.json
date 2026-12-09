@@ -1,0 +1,30 @@
+{
+ "pano_base": {
+  "file": "pano_base.png",
+  "x": 0,
+  "y": 0,
+  "w": 1280,
+  "h": 344
+ },
+ "fg": {
+  "file": "fg.png",
+  "x": 0,
+  "y": 0,
+  "w": 1280,
+  "h": 344
+ },
+ "keep": {
+  "file": "keep.png",
+  "x": 210,
+  "y": 0,
+  "w": 756,
+  "h": 294
+ },
+ "b_hart_glade": {
+  "file": "b_hart_glade.png",
+  "x": 0,
+  "y": 127,
+  "w": 332,
+  "h": 191
+ }
+}
