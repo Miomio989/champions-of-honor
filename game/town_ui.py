@@ -562,12 +562,12 @@ class TownScreen:
         bar = pygame.Rect(0, 0, LW, 56)
         draw_ornate_panel(surf, bar, fill=COL_WOOD_DARK)
         t = self.f_title.render(self.town.name, True, COL_GOLD_BRIGHT)
-        surf.blit(self.f_title.render(self.town.name, True, (30, 20, 8)), (19, 7))
-        surf.blit(t, (18, 6))
+        surf.blit(self.f_title.render(self.town.name, True, (30, 20, 8)), (41, 7))
+        surf.blit(t, (40, 6))
         c = self.calendar
         sub = (f"Day {c['day']}  Week {c['week']}  Month {c['month']}   -   Income +{self.town.income():,} Gold/day"
                + ("   -   a building was raised today" if self.town.built_today else ""))
-        surf.blit(self.f_small.render(sub, True, COL_TEXT_MUTED), (20, 36))
+        surf.blit(self.f_small.render(sub, True, COL_TEXT_MUTED), (42, 36))
         x = 640
         for rk in RESOURCE_KEYS:
             ic = self.assets.ui.get(f"icon_{rk}")
@@ -613,7 +613,7 @@ class TownScreen:
     def _panel(self, surf, rect, title=None):
         draw_ornate_panel(surf, rect, fill=(44, 30, 20), border_inner=COL_GOLD_DIM)
         if title:
-            surf.blit(self.f_head.render(title, True, COL_GOLD_BRIGHT), (rect.x + 14, rect.y + 8))
+            surf.blit(self.f_head.render(title, True, COL_GOLD_BRIGHT), (rect.x + 38, rect.y + 11))
 
     def _small_btn(self, surf, rect, l1, l2, act, enabled, accent=False):
         hov = enabled and rect.collidepoint(self.mouse)

@@ -1,3 +1,9 @@
+v0.11.0.0:
+- UI kit: real 9-slice assets (embossed gold frames with ruby bosses, tooled-leather fill, lacquered button states, slots, plates) built by assets_src/scripts/build_ui_kit.py and used by every screen.
+- Combat: isometric diamonds replaced by a 15x9 hexagonal side-view battlefield (HoMM2/3 style) with painted sky, horizon, mountains and tree line; hex rules, hex hit-testing, tests.
+- Town: panoramic Blender/Cycles scene (fortress + 10 modelled buildings, Nishita sky, mountains, lake, forests) rendered as depth-sorted layers with ghosted blueprints; scene saved as assets_src/models/town_valenhold.blend.
+- Not yet done: creature and hero 3D model rebuilds (current models remain low quality and are the next priority).
+
 v0.08.0.0:
 - The very basic implementation. It doesn't follow the quality standards of the project yet, so the improvements are required to raise the project to the professional game development standards, as per the design direction and the constraints.
 

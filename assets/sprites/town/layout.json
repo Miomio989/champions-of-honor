@@ -26,5 +26,68 @@
   "y": 127,
   "w": 332,
   "h": 191
+ },
+ "b_mage_guild": {
+  "file": "b_mage_guild.png",
+  "x": 102,
+  "y": 44,
+  "w": 374,
+  "h": 276
+ },
+ "b_capitol": {
+  "file": "b_capitol.png",
+  "x": 690,
+  "y": 82,
+  "w": 367,
+  "h": 242
+ },
+ "b_town_hall": {
+  "file": "b_town_hall.png",
+  "x": 847,
+  "y": 29,
+  "w": 377,
+  "h": 290
+ },
+ "b_barracks": {
+  "file": "b_barracks.png",
+  "x": 0,
+  "y": 239,
+  "w": 288,
+  "h": 105
+ },
+ "b_archery_range": {
+  "file": "b_archery_range.png",
+  "x": 77,
+  "y": 231,
+  "w": 333,
+  "h": 113
+ },
+ "b_griffin_roost": {
+  "file": "b_griffin_roost.png",
+  "x": 306,
+  "y": 196,
+  "w": 244,
+  "h": 148
+ },
+ "b_village_hall": {
+  "file": "b_village_hall.png",
+  "x": 632,
+  "y": 118,
+  "w": 356,
+  "h": 226
+ },
+ "b_marketplace": {
+  "file": "b_marketplace.png",
+  "x": 882,
+  "y": 244,
+  "w": 267,
+  "h": 100
+ },
+ "b_stables": {
+  "file": "b_stables.png",
+  "x": 994,
+  "y": 212,
+  "w": 286,
+  "h": 132
  }
 }
