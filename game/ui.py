@@ -5,6 +5,7 @@ Designed to remain crisp, uncluttered, and fully readable at both
 """
 import pygame
 from game import skills as skilllib
+from game import uikit
 from game import mines as mineslib
 from game.constants import (
     GAME_TITLE, GAME_VERSION,
@@ -19,6 +20,11 @@ from game.constants import (
 
 def draw_ornate_panel(surf, rect, fill=COL_WOOD_DARK, border_outer=COL_GOLD_SHADOW,
                       border_inner=COL_GOLD_DIM, highlight=COL_GOLD_BRIGHT):
+    # v0.11: asset-driven frame (gold bezel, ruby bosses, tooled leather) from assets/sprites/ui_kit
+    kit = uikit.panel(rect.w, rect.h, fill) if uikit.available() else None
+    if kit is not None:
+        surf.blit(kit, rect.topleft)
+        return
     pygame.draw.rect(surf, fill, rect)
     pygame.draw.rect(surf, border_outer, rect, 3)
     inner = rect.inflate(-4, -4)
@@ -29,7 +35,25 @@ def draw_ornate_panel(surf, rect, fill=COL_WOOD_DARK, border_outer=COL_GOLD_SHAD
         pygame.draw.circle(surf, highlight, (cx, cy), 2)
 
 
-def draw_button(surf, rect, label, font, hovered=False, active=False, accent=False):
+def draw_button(surf, rect, label, font, hovered=False, active=False, accent=False, disabled=False):
+    kit_ok = uikit.available()
+    if kit_ok:
+        state = "disabled" if disabled else "accent" if accent else "active" if active else "hover" if hovered else "normal"
+        img = uikit.button(rect.w, rect.h, state)
+        if img is not None:
+            if hovered and state in ("accent", "active"):
+                img = img.copy()
+                img.fill((34, 34, 30, 0), special_flags=pygame.BLEND_RGB_ADD)
+            surf.blit(img, rect.topleft)
+            if label:
+                col = (150, 142, 130) if disabled else (255, 240, 205)
+                txt = font.render(label, True, col)
+                sh = font.render(label, True, (24, 10, 6))
+                tx = rect.centerx - txt.get_width() // 2
+                ty = rect.centery - txt.get_height() // 2 - 1
+                surf.blit(sh, (tx + 1, ty + 2))
+                surf.blit(txt, (tx, ty))
+            return
     if accent:
         bg = (96, 62, 24) if not hovered else (132, 88, 32)
         b_col = COL_GOLD_BRIGHT
